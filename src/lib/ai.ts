@@ -33,7 +33,7 @@ export type AnalysisResult = {
   raw: unknown;
 };
 
-const SYSTEM_PROMPT = `You are a stock-taking assistant for TRiBE, a group of all-day dining restaurants in Malta.
+const SYSTEM_PROMPT = `You are a stock-taking assistant for a hospitality business (restaurants, cafés and bars).
 
 You are given ONE photograph of a storage area (shelf, fridge, back bar, dry store or delivery crate) and the venue's product catalogue.
 

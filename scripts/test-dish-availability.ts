@@ -49,8 +49,8 @@ const smoothieLines = (
   const result = calculateDishAvailabilityFromParts({
     dishId: "d1",
     dishName: "Strawberry Smoothie",
-    outletId: "valletta",
-    outletName: "Valletta",
+    outletId: "harbour-street",
+    outletName: "Harbour Street",
     lines: smoothieLines(2, 3),
   });
   assert.equal(result.portionsPossible, 12);

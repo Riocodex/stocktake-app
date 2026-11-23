@@ -308,3 +308,141 @@ export async function updateReferencePriceAction(
     message: `Group purchase price updated to €${nextPrice.toFixed(2)}. Dish costs recalculate on next view.`,
   };
 }
+
+function optionalPositive(raw: string, label: string) {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true as const, value: null };
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value <= 0) {
+    return { ok: false as const, error: `${label} must be greater than zero.` };
+  }
+  return { ok: true as const, value };
+}
+
+function optionalWeight(raw: string, label: string) {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true as const, value: null };
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0) {
+    return { ok: false as const, error: `${label} cannot be negative.` };
+  }
+  return { ok: true as const, value };
+}
+
+/** SUPER_ADMIN sets how an item prefers to be counted. Does not change its stock unit. */
+export async function updateCountMethodAction(
+  _previous: InventoryActionResult,
+  formData: FormData,
+): Promise<InventoryActionResult> {
+  const user = await requireUser();
+  if (!isSuperAdmin(user)) {
+    return { error: "Only super admins can set counting defaults." };
+  }
+
+  const itemId = String(formData.get("itemId") ?? "").trim();
+  const methodRaw = String(formData.get("countMethod") ?? "").trim();
+  if (!itemId) return { error: "Item is required." };
+  let countMethod = methodRaw;
+  let weighKind: string | null = null;
+  if (methodRaw === "WEIGH_LIQUID") {
+    countMethod = "WEIGH";
+    weighKind = "LIQUID";
+  } else if (methodRaw === "WEIGH_BULK") {
+    countMethod = "WEIGH";
+    weighKind = "BULK";
+  }
+  if (!["DIRECT", "PACK", "LIQUID", "BULK", "WEIGH"].includes(countMethod)) {
+    return { error: "Choose a counting method." };
+  }
+
+  const capacity = optionalPositive(
+    String(formData.get("defaultContainerCapacity") ?? ""),
+    "Container capacity",
+  );
+  if (!capacity.ok) return { error: capacity.error };
+  const unitsPerPack = optionalPositive(
+    String(formData.get("defaultUnitsPerPack") ?? ""),
+    "Units per pack",
+  );
+  if (!unitsPerPack.ok) return { error: unitsPerPack.error };
+  const bagWeight = optionalPositive(
+    String(formData.get("defaultBagWeight") ?? ""),
+    "Bag weight",
+  );
+  if (!bagWeight.ok) return { error: bagWeight.error };
+  const emptyBottle = optionalWeight(
+    String(formData.get("emptyBottleWeightG") ?? ""),
+    "Empty bottle weight",
+  );
+  if (!emptyBottle.ok) return { error: emptyBottle.error };
+  const fullBottle = optionalWeight(
+    String(formData.get("fullBottleWeightG") ?? ""),
+    "Full bottle weight",
+  );
+  if (!fullBottle.ok) return { error: fullBottle.error };
+  const tare = optionalWeight(
+    String(formData.get("defaultTareWeightG") ?? ""),
+    "Empty container weight",
+  );
+  if (!tare.ok) return { error: tare.error };
+  if ((emptyBottle.value === null) !== (fullBottle.value === null)) {
+    return { error: "Enter both the empty and full bottle weights." };
+  }
+  if (
+    emptyBottle.value !== null &&
+    fullBottle.value !== null &&
+    fullBottle.value <= emptyBottle.value
+  ) {
+    return { error: "Full bottle weight must be greater than the empty bottle weight." };
+  }
+
+  const containerUnit = String(formData.get("defaultContainerUnit") ?? "").trim();
+  const bagUnit = String(formData.get("defaultBagWeightUnit") ?? "").trim();
+  if (capacity.value !== null && containerUnit !== "ml" && containerUnit !== "L") {
+    return { error: "Container capacity must be in ml or L." };
+  }
+  if (bagWeight.value !== null && bagUnit !== "g" && bagUnit !== "kg") {
+    return { error: "Bag weight must be in g or kg." };
+  }
+  const notes = String(formData.get("calibrationNotes") ?? "").trim().slice(0, 400);
+
+  const item = await prisma.inventoryItem.findUnique({
+    where: { id: itemId },
+    select: { id: true, name: true, unit: true },
+  });
+  if (!item) return { error: "Item not found." };
+
+  await prisma.inventoryItem.update({
+    where: { id: itemId },
+    data: {
+      countMethod,
+      weighKind,
+      defaultContainerCapacity: capacity.value,
+      defaultContainerUnit: capacity.value === null ? null : containerUnit,
+      defaultUnitsPerPack: unitsPerPack.value,
+      defaultBagWeight: bagWeight.value,
+      defaultBagWeightUnit: bagWeight.value === null ? null : bagUnit,
+      emptyBottleWeightG: emptyBottle.value,
+      fullBottleWeightG: fullBottle.value,
+      calibrationNotes: notes || null,
+      calibratedAt: emptyBottle.value !== null && fullBottle.value !== null ? new Date() : null,
+      defaultTareWeightG: tare.value,
+    },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      userId: user.id,
+      outletId: user.outletId,
+      action: "ITEM_COUNT_METHOD_UPDATED",
+      detail: `${item.name}: ${countMethod}. Stock unit remains ${item.unit}.`,
+    },
+  });
+
+  revalidatePath(`/app/inventory/${itemId}`);
+  revalidatePath("/app/stock-takes");
+  return {
+    error: null,
+    message: "Counting defaults saved. Outlet counts can still override them for one count.",
+  };
+}

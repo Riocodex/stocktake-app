@@ -1,28 +1,28 @@
 {
   "expo": {
-    "name": "TRiBE Stock",
-    "slug": "tribe-stock",
+    "name": "Larder",
+    "slug": "larder",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "scheme": "tribestock",
+    "scheme": "larder",
     "splash": {
       "backgroundColor": "#fbf6ef"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.tribemalta.stock",
+      "bundleIdentifier": "com.larder.app",
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSCameraUsageDescription": "TRiBE Stock photographs shelves to help count stock.",
-        "NSPhotoLibraryUsageDescription": "TRiBE Stock uses a shelf photo to help count stock."
+        "NSCameraUsageDescription": "Larder photographs shelves to help count stock.",
+        "NSPhotoLibraryUsageDescription": "Larder uses a shelf photo to help count stock."
       }
     },
     "android": {
-      "package": "com.tribemalta.stock",
+      "package": "com.larder.app",
       "adaptiveIcon": {
         "backgroundColor": "#fbf6ef",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -39,8 +39,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "TRiBE Stock uses a shelf photo to help count stock.",
-          "cameraPermission": "TRiBE Stock photographs shelves to help count stock."
+          "photosPermission": "Larder uses a shelf photo to help count stock.",
+          "cameraPermission": "Larder photographs shelves to help count stock."
         }
       ]
     ]

@@ -1,4 +1,4 @@
-# TRiBE Stock — phone app
+# Larder — phone app
 
 This folder is the **staff stock-take app** for iPhone and Android. The public
 restaurant website stays in the Next.js project at the repo root (`/` and
@@ -37,7 +37,7 @@ npm start
 
 Find the IP with `ipconfig getifaddr en0` on macOS.
 
-Demo login is the same as the website: `valletta@tribemalta.com` / `tribe1234`.
+Demo login is the same as the website: `harbour@juniperkitchen.com` / `demo1234`.
 
 ## What it does
 

@@ -3,9 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
-import { Badge, Button, cn } from "@/components/ui";
-import { formatMoney, formatQty } from "@/lib/format";
-import { addLineAction, deleteLineAction, updateLineAction } from "@/lib/actions/stock";
+import { Badge, cn } from "@/components/ui";
+import { formatMoney, formatQty, formatSigned } from "@/lib/format";
+import { deleteLineAction } from "@/lib/actions/stock";
+import { reviewVariance, type OpenedEntry, type WeightSnapshot } from "@/lib/stock-measure";
+import { CountFields } from "./count-fields";
 
 export type ChecklistItem = {
   id: string;
@@ -17,6 +19,27 @@ export type ChecklistItem = {
   lineId: string | null;
   countedQty: number | null;
   imageUrl: string | null;
+  countMethod: string;
+  savedMethod: string | null;
+  weighKind: string | null;
+  defaultContainerCapacity: number | null;
+  defaultContainerUnit: string | null;
+  defaultUnitsPerPack: number | null;
+  defaultBagWeight: number | null;
+  defaultBagWeightUnit: string | null;
+  emptyBottleWeightG: number | null;
+  fullBottleWeightG: number | null;
+  calibrationNotes: string | null;
+  calibratedAt: string | null;
+  defaultTareWeightG: number | null;
+  measureQuality: string | null;
+  qualityLabel: string | null;
+  fullCount: number | null;
+  measureSize: number | null;
+  measureSizeUnit: string | null;
+  looseQty: number | null;
+  opened: OpenedEntry[];
+  weight: WeightSnapshot | null;
 };
 
 export type ChecklistCategory = {
@@ -67,39 +90,12 @@ function ItemRow({
   onChanged: () => void;
 }) {
   const counted = item.lineId !== null;
-  const [qty, setQty] = useState(
-    item.countedQty !== null ? String(item.countedQty) : "",
-  );
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-
-  function save() {
-    const quantity = Number(qty);
-    if (!Number.isFinite(quantity) || quantity < 0 || qty === "") {
-      setError("Enter a count.");
-      return;
-    }
-    setError(null);
-
-    startTransition(async () => {
-      if (item.lineId) {
-        const formData = new FormData();
-        formData.set("lineId", item.lineId);
-        formData.set("countedQty", qty);
-        const result = await updateLineAction({ error: null }, formData);
-        if (result.error) setError(result.error);
-        else onChanged();
-      } else {
-        const formData = new FormData();
-        formData.set("stockTakeId", stockTakeId);
-        formData.set("itemId", item.id);
-        formData.set("countedQty", qty);
-        const result = await addLineAction({ error: null }, formData);
-        if (result.error) setError(result.error);
-        else onChanged();
-      }
-    });
-  }
+  const variance =
+    item.countedQty !== null
+      ? reviewVariance(item.onRecord, item.countedQty, item.unitPrice)
+      : null;
 
   function uncount() {
     if (!item.lineId) return;
@@ -108,99 +104,97 @@ function ItemRow({
     startTransition(async () => {
       const result = await deleteLineAction({ error: null }, formData);
       if (result.error) setError(result.error);
-      else {
-        setQty("");
-        onChanged();
-      }
+      else onChanged();
     });
   }
 
   return (
     <li
       id={`count-item-${item.id}`}
-      className="flex flex-wrap items-center gap-3 border-t border-ink/6 px-4 py-3 first:border-t-0"
+      className={cn(
+        "border-t border-ink/6 px-4 py-3 first:border-t-0",
+        variance?.significant && "bg-amber-50/70",
+      )}
     >
-      <button
-        type="button"
-        onClick={() => (counted && editable ? uncount() : undefined)}
-        disabled={!editable || pending}
-        aria-label={
-          counted
-            ? `${item.name} counted. Click to remove from this count.`
-            : `${item.name} not yet counted`
-        }
-        className="shrink-0 disabled:opacity-70"
-      >
-        <CheckBubble counted={counted} />
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => (counted && editable ? uncount() : undefined)}
+          disabled={!editable || pending}
+          aria-label={
+            counted
+              ? `${item.name} counted. Click to remove from this count.`
+              : `${item.name} not yet counted`
+          }
+          className="shrink-0 disabled:opacity-70"
+        >
+          <CheckBubble counted={counted} />
+        </button>
 
-      {item.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={item.imageUrl}
-          alt=""
-          className="hidden h-9 w-9 shrink-0 rounded-lg object-cover sm:block"
-        />
-      ) : null}
-
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-ink">{item.name}</p>
-        <p className="truncate text-[11px] text-ink-muted">
-          {item.sku} · on record {formatQty(item.onRecord)} {item.unit}
-          {canEditPrices ? ` · ${formatMoney(item.unitPrice)}` : ""}
-        </p>
-        {error ? (
-          <p className="text-[11px] font-semibold text-red-600">{error}</p>
+        {item.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={item.imageUrl}
+            alt=""
+            className="hidden h-9 w-9 shrink-0 rounded-lg object-cover sm:block"
+          />
         ) : null}
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-ink">{item.name}</p>
+          <p className="truncate text-[11px] text-ink-muted">
+            {item.sku} · on record {formatQty(item.onRecord)} {item.unit}
+            {canEditPrices ? ` · ${formatMoney(item.unitPrice)}` : ""}
+            {item.qualityLabel ? ` · ${item.qualityLabel}` : ""}
+          </p>
+          {variance && Math.abs(variance.difference) > 0.005 ? (
+            <p
+              className={cn(
+                "text-[11px] font-semibold",
+                variance.significant ? "text-amber-800" : "text-ink-muted",
+              )}
+            >
+              Variance {formatSigned(variance.difference)} {item.unit}
+              {" · "}
+              {formatMoney(variance.valueDifference)}
+            </p>
+          ) : null}
+          {error ? (
+            <p className="text-[11px] font-semibold text-red-600">{error}</p>
+          ) : null}
+        </div>
+
+        {!editable ? (
+          <p className="text-sm font-semibold text-ink">
+            {item.countedQty !== null ? (
+              <>
+                {formatQty(item.countedQty)}{" "}
+                <span className="text-xs font-normal text-ink-muted">{item.unit}</span>
+              </>
+            ) : (
+              <span className="text-xs font-normal text-ink-muted">Not counted</span>
+            )}
+          </p>
+        ) : item.countMethod === "PACK" ||
+          item.countMethod === "LIQUID" ||
+          item.countMethod === "BULK" ||
+          item.countMethod === "WEIGH" ? null : (
+          <CountFields
+            stockTakeId={stockTakeId}
+            item={item}
+            onChanged={onChanged}
+            variant="inline"
+          />
+        )}
       </div>
 
-      {editable ? (
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={qty}
-            onChange={(event) => setQty(event.target.value)}
-            onBlur={() => {
-              if (qty !== "" && Number(qty) !== item.countedQty) save();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                save();
-              }
-            }}
-            disabled={pending}
-            placeholder="0"
-            aria-label={`Count for ${item.name}`}
-            className="w-20 rounded-xl border border-ink/15 bg-white px-2 py-1.5 text-right text-sm font-semibold text-ink outline-none transition focus:border-clay disabled:opacity-60"
-          />
-          <span className="w-12 text-[11px] text-ink-muted">{item.unit}</span>
-          <Button
-            type="button"
-            size="sm"
-            variant={counted ? "secondary" : "primary"}
-            onClick={save}
-            disabled={pending || qty === ""}
-          >
-            {pending ? "…" : counted ? "Update" : "Count"}
-          </Button>
-        </div>
-      ) : (
-        <p className="text-sm font-semibold text-ink">
-          {item.countedQty !== null ? (
-            <>
-              {formatQty(item.countedQty)}{" "}
-              <span className="text-xs font-normal text-ink-muted">
-                {item.unit}
-              </span>
-            </>
-          ) : (
-            <span className="text-xs font-normal text-ink-muted">Not counted</span>
-          )}
-        </p>
-      )}
+      {editable &&
+      (item.countMethod === "PACK" ||
+        item.countMethod === "LIQUID" ||
+        item.countMethod === "BULK" ||
+        item.countMethod === "WEIGH") ? (
+        <CountFields stockTakeId={stockTakeId} item={item} onChanged={onChanged} />
+      ) : null}
     </li>
   );
 }

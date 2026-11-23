@@ -1,36 +1,34 @@
 import type { Metadata, Viewport } from "next";
-import { Baloo_2, Nunito } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
+
+import { BRAND } from "@/lib/brand";
 
 import "./globals.css";
 
-// TRiBE's own type is a rounded, slightly hand-drawn display face paired with a
-// rounded geometric body face. Baloo 2 + Nunito are the closest web pairing.
-const display = Baloo_2({
+const display = Bricolage_Grotesque({
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-tribe-display",
+  weight: ["500", "600", "700"],
+  variable: "--font-larder-display",
   display: "swap",
 });
 
-const body = Nunito({
+const body = Instrument_Sans({
   subsets: ["latin"],
-  weight: ["400", "600", "700", "800"],
-  variable: "--font-tribe-body",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-larder-body",
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "TRiBE Malta | Breakfast, Brunch, Lunch & Cocktails",
-    template: "%s | TRiBE Malta",
+    default: `${BRAND.name} — ${BRAND.tagline}`,
+    template: `%s | ${BRAND.name}`,
   },
-  description:
-    "All-day breakfast, brunch, lunch and cocktails across Malta. Real food for every lifestyle including vegan, veggie and dairy-free options. Good vibes included.",
-  icons: { icon: "/icon.png" },
+  description: BRAND.description,
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fbf6ef",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({

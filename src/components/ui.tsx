@@ -27,18 +27,18 @@ type ButtonSize = "sm" | "md" | "lg";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "bg-clay text-white hover:bg-clay-600 disabled:bg-clay-200 shadow-sm shadow-clay-800/10",
-  sage: "bg-sage text-ink hover:bg-sage-600 hover:text-white disabled:bg-sage-100",
+    "bg-ink text-white shadow-[0_1px_2px_rgb(26_25_21/0.2),inset_0_1px_0_rgb(255_255_255/0.08)] hover:bg-ink-soft disabled:bg-ink/40",
+  sage: "bg-sage-600 text-white hover:bg-sage-700 disabled:bg-sage-200",
   secondary:
-    "border border-ink/15 bg-white text-ink hover:border-clay hover:text-clay",
+    "border border-ink/12 bg-white text-ink shadow-[0_1px_2px_rgb(26_25_21/0.04)] hover:border-ink/25 hover:bg-cream/60",
   ghost: "text-ink-soft hover:bg-ink/5 hover:text-ink",
   danger: "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100",
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: "px-3 py-1.5 text-xs",
-  md: "px-4 py-2.5 text-sm",
-  lg: "px-6 py-3.5 text-sm",
+  sm: "min-h-8 px-3 py-1.5 text-xs",
+  md: "min-h-10 px-4 py-2 text-sm",
+  lg: "min-h-12 px-5 py-3 text-sm",
 };
 
 function buttonClasses(
@@ -47,7 +47,7 @@ function buttonClasses(
   className?: string,
 ) {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-pill font-semibold tracking-wide transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-70",
+    "inline-flex items-center justify-center gap-2 rounded-lg text-center font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-70 disabled:active:translate-y-0",
     BUTTON_VARIANTS[variant],
     BUTTON_SIZES[size],
     className,
@@ -87,7 +87,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-3xl border border-ink/8 bg-white p-6 shadow-[0_1px_2px_rgb(43_38_34/0.04)]",
+        "rounded-2xl border border-ink/[0.07] bg-white p-6 shadow-[0_1px_2px_rgb(26_25_21/0.04)]",
         className,
       )}
       {...props}
@@ -107,9 +107,9 @@ export function SectionHeading({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 className="display-heading text-xl text-ink">{title}</h2>
+        <h2 className="display-heading text-lg text-ink">{title}</h2>
         {description ? (
           <p className="mt-1 text-sm text-ink-muted">{description}</p>
         ) : null}
@@ -126,10 +126,10 @@ type BadgeTone = "clay" | "sage" | "neutral" | "warn" | "danger" | "ok";
 const BADGE_TONES: Record<BadgeTone, string> = {
   clay: "bg-clay-50 text-clay-700 border-clay-100",
   sage: "bg-sage-50 text-sage-800 border-sage-100",
-  neutral: "bg-ink/5 text-ink-soft border-ink/10",
-  warn: "bg-amber-50 text-amber-800 border-amber-200",
-  danger: "bg-red-50 text-red-700 border-red-200",
-  ok: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  neutral: "bg-ink/[0.04] text-ink-soft border-ink/10",
+  warn: "bg-amber-50 text-amber-800 border-amber-200/80",
+  danger: "bg-red-50 text-red-700 border-red-200/80",
+  ok: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
 };
 
 export function Badge({
@@ -144,7 +144,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-pill border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide",
+        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
         BADGE_TONES[tone],
         className,
       )}
@@ -173,34 +173,43 @@ export function StatCard({
   href?: string;
 }) {
   const accents = {
-    clay: "text-clay",
-    sage: "text-sage-700",
-    ink: "text-ink",
+    clay: "bg-clay",
+    sage: "bg-sage",
+    ink: "bg-ink/40",
   } as const;
 
   const body = (
     <>
       <div className="min-w-0 flex-1">
-        <p className="eyebrow text-ink-muted">{label}</p>
-        <p
-          className={cn(
-            "display-heading mt-2 truncate text-3xl transition-colors",
-            accents[tone],
-            href ? "group-hover:text-clay" : null,
-          )}
-        >
+        <p className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+          <span
+            aria-hidden="true"
+            className={cn("h-1.5 w-1.5 shrink-0 rounded-full", accents[tone])}
+          />
+          {label}
+        </p>
+        <p className="display-heading mt-3 truncate text-[1.75rem] text-ink tabular-nums">
           {value}
         </p>
         {hint ? (
           <p className="mt-1 truncate text-xs text-ink-muted">{hint}</p>
         ) : null}
-        {href ? (
-          <p className="mt-2 text-[11px] font-semibold tracking-wide text-clay/0 transition group-hover:text-clay">
-            Explore →
-          </p>
-        ) : null}
       </div>
       {icon ? <div className="shrink-0 text-sage">{icon}</div> : null}
+      {href ? (
+        <svg
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0 text-ink/25 transition duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-clay"
+        >
+          <path d="M5 11l6-6M6 5h5v5" />
+        </svg>
+      ) : null}
     </>
   );
 
@@ -208,13 +217,13 @@ export function StatCard({
     return (
       <Link
         href={href}
-        className="group block rounded-3xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay"
+        className="group block rounded-2xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay"
       >
         <Card
           className={cn(
-            "flex items-start justify-between gap-4 border-transparent p-5 shadow-none",
-            "bg-white/90 transition duration-200",
-            "group-hover:-translate-y-0.5 group-hover:bg-cream group-hover:shadow-[0_12px_28px_rgb(43_38_34/0.08)]",
+            "flex items-start justify-between gap-4 p-5",
+            "transition duration-300 ease-out",
+            "group-hover:border-ink/15 group-hover:shadow-[0_8px_24px_-8px_rgb(26_25_21/0.12)]",
           )}
         >
           {body}
@@ -242,13 +251,13 @@ export function TableShell({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-3xl border border-ink/8 bg-white",
+        "overflow-hidden rounded-2xl border border-ink/[0.07] bg-white shadow-[0_1px_2px_rgb(26_25_21/0.04)]",
         className,
       )}
     >
       <div className="overflow-x-auto">
         <table className="w-full min-w-[46rem] border-collapse text-sm">
-          <thead className="bg-cream-deep/70">
+          <thead className="border-b border-ink/[0.07] bg-cream/70">
             <tr className="text-left">{head}</tr>
           </thead>
           <tbody className="divide-y divide-ink/6">{children}</tbody>
@@ -266,7 +275,7 @@ export function Th({
   return (
     <th
       className={cn(
-        "px-4 py-3 text-[11px] font-bold tracking-[0.14em] text-ink-muted uppercase",
+        "px-4 py-2.5 text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase",
         className,
       )}
       {...props}
@@ -302,11 +311,11 @@ export function EmptyState({
   icon?: ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-dashed border-ink/15 bg-white/60 px-6 py-14 text-center">
+    <div className="rounded-2xl border border-dashed border-ink/15 bg-white/50 px-6 py-14 text-center">
       {icon ? (
         <div className="mx-auto mb-4 w-12 text-sage">{icon}</div>
       ) : null}
-      <p className="display-heading text-lg text-ink">{title}</p>
+      <p className="display-heading text-base text-ink">{title}</p>
       {description ? (
         <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">
           {description}
@@ -365,7 +374,7 @@ export function ProgressRing({
           strokeDasharray={`${circumference * pct} ${circumference}`}
         />
       </svg>
-      <span className="absolute inset-0 grid place-items-center text-[11px] font-bold text-ink">
+      <span className="absolute inset-0 grid place-items-center text-[11px] font-semibold text-ink tabular-nums">
         {total > 0 ? `${Math.round(pct * 100)}%` : "—"}
       </span>
     </div>

@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { formatDate, formatMoney, formatQty, formatRelative } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney, formatQty, formatRelative } from "@/lib/format";
 import {
   Badge,
   Card,
@@ -14,6 +14,7 @@ import {
   Td,
   Th,
 } from "@/components/ui";
+import { CountMethodForm } from "./count-method-form";
 import { ReceiveForm } from "./receive-form";
 import { ReferencePriceForm } from "./reference-price-form";
 
@@ -144,13 +145,35 @@ export default async function InventoryItemPage({
       </section>
 
       {superAdmin ? (
-        <Card>
-          <ReferencePriceForm
-            itemId={item.id}
-            currentPrice={item.referencePrice}
-            unit={item.unit}
-          />
-        </Card>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <ReferencePriceForm
+              itemId={item.id}
+              currentPrice={item.referencePrice}
+              unit={item.unit}
+            />
+          </Card>
+          <Card>
+            <CountMethodForm
+              itemId={item.id}
+              countMethod={item.countMethod}
+              weighKind={item.weighKind}
+              containerCapacity={item.defaultContainerCapacity}
+              containerUnit={item.defaultContainerUnit}
+              unitsPerPack={item.defaultUnitsPerPack}
+              bagWeight={item.defaultBagWeight}
+              bagWeightUnit={item.defaultBagWeightUnit}
+              emptyBottleWeightG={item.emptyBottleWeightG}
+              fullBottleWeightG={item.fullBottleWeightG}
+              calibrationNotes={item.calibrationNotes}
+              calibratedLabel={
+                item.calibratedAt ? formatDateTime(item.calibratedAt) : null
+              }
+              tareWeightG={item.defaultTareWeightG}
+              stockUnit={item.unit}
+            />
+          </Card>
+        </div>
       ) : null}
 
       {user.outletId ? (

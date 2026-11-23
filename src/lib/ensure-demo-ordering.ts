@@ -33,7 +33,7 @@ export async function ensureDemoOrderingCards(): Promise<{
   );
   const websiteSupplier = await upsertSampleSupplier(
     "Sample · Bakery & Sweets (demo)",
-    "Sample configuration only — not a verified supplier relationship. Uses the TRiBE Malta shop demo URL.",
+    "Sample configuration only — not a verified supplier relationship. Uses a placeholder demo URL.",
   );
 
   const cards: Array<{

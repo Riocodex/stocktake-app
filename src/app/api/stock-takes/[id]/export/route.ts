@@ -4,6 +4,7 @@ import { assertOutletAccess, getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { AREA_LABELS, STOCK_TAKE_STATUS } from "@/lib/constants";
 import { CORS_HEADERS } from "@/lib/cors";
+import { BRAND } from "@/lib/brand";
 import { formatDateTime, formatMoney, formatQty } from "@/lib/format";
 
 function csvCell(value: string | number | null | undefined) {
@@ -58,7 +59,7 @@ export async function GET(
   );
 
   const rows: string[] = [
-    ["TRiBE stock take", stockTake.reference].map(csvCell).join(","),
+    [`${BRAND.name} stock take`, stockTake.reference].map(csvCell).join(","),
     ["Outlet", stockTake.outlet.name].map(csvCell).join(","),
     ["Section", AREA_LABELS[stockTake.area] ?? stockTake.area].map(csvCell).join(","),
     ["Counted by", stockTake.user.name].map(csvCell).join(","),

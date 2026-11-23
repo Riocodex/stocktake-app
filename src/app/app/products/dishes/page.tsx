@@ -282,7 +282,7 @@ export default async function DishesPage({
                   {availability?.status === AVAILABILITY_STATUS.UNAVAILABLE &&
                   availability.missingIngredients.length > 0
                     ? availability.missingIngredients
-                        .map((row) => row.itemName)
+                        .map((row: { itemName: string }) => row.itemName)
                         .slice(0, 2)
                         .join(", ")
                     : (availability?.limitingIngredientName ?? "—")}

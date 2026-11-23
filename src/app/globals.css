@@ -1,58 +1,55 @@
 @import "tailwindcss";
 
 /*
-  TRiBE brand tokens.
+  Larder design tokens.
 
-  Clay and sage are sampled from the supplied logo artwork (#BA8976 / #8FBDB9)
-  and reconciled with the values used on tribemalta.com (#BD8771 / #92C1BE).
-  Teal and cocoa are sampled from the live site's section and footer treatments.
+  The token names are role names used throughout the app:
+    clay  – the brand accent (ember). Primary actions, links, focus.
+    sage  – the supporting green. Positive states, progress, AI markers.
+    cream – the neutral app canvas.
+    ink   – text and dark surfaces.
 */
 @theme {
-  --color-paper: #fffdfd;
-  --color-cream: #fbf6ef;
-  --color-cream-deep: #f4ece1;
-  --color-sand: #e9dccc;
+  --color-paper: #ffffff;
+  --color-cream: #f7f6f3;
+  --color-cream-deep: #eeece7;
+  --color-sand: #e3e0d9;
 
-  --color-clay-50: #f9f2ee;
-  --color-clay-100: #eddfd9;
-  --color-clay-200: #e0c5b9;
-  --color-clay-300: #d1ab9c;
-  --color-clay-400: #c79683;
-  --color-clay: #bd8771;
-  --color-clay-600: #a56f5a;
-  --color-clay-700: #855748;
-  --color-clay-800: #603f34;
+  --color-clay-50: #fdf4ef;
+  --color-clay-100: #fbe4d8;
+  --color-clay-200: #f6c6ae;
+  --color-clay-300: #efa27f;
+  --color-clay-400: #e57a4f;
+  --color-clay: #c94a16;
+  --color-clay-600: #a93d12;
+  --color-clay-700: #86310f;
+  --color-clay-800: #5f240c;
 
-  --color-sage-50: #eff7f6;
-  --color-sage-100: #dcedeb;
-  --color-sage-200: #c1dedb;
-  --color-sage-300: #a9d0cd;
-  --color-sage: #92c1be;
-  --color-sage-600: #74a5a2;
-  --color-sage-700: #56807d;
-  --color-sage-800: #3b5c5a;
+  --color-sage-50: #eff5f0;
+  --color-sage-100: #dce9df;
+  --color-sage-200: #bbd3c1;
+  --color-sage-300: #93b99c;
+  --color-sage-400: #74a481;
+  --color-sage: #5b9a6e;
+  --color-sage-600: #477d57;
+  --color-sage-700: #386446;
+  --color-sage-800: #2a4b35;
 
-  /* Deep teal used for the wave sections and outline accents. */
-  --color-teal-50: #eef4f6;
-  --color-teal-100: #d6e5e9;
-  --color-teal-200: #a7c5ce;
-  --color-teal: #225567;
-  --color-teal-600: #1b4453;
-  --color-teal-700: #14333e;
+  --color-ink: #1a1915;
+  --color-ink-soft: #46443d;
+  --color-ink-muted: #77746c;
 
-  /* Footer / deep brown. */
-  --color-cocoa: #60362e;
-  --color-cocoa-light: #704a43;
+  --font-display: var(--font-larder-display), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-larder-body), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-larder-body), ui-sans-serif, system-ui, sans-serif;
 
-  --color-ink: #3a251f;
-  --color-ink-soft: #60362e;
-  --color-ink-muted: #8a6a5f;
-
-  --font-display: var(--font-tribe-display), "Trebuchet MS", sans-serif;
-  --font-body: var(--font-tribe-body), system-ui, sans-serif;
-
-  --radius-card: 1.25rem;
+  /* Tighter corners read as a tool rather than a toy. */
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
+  --radius-card: 1rem;
   --radius-pill: 999px;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -65,16 +62,17 @@
     background-color: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-body);
-    font-weight: 600;
+    font-feature-settings: "ss01", "cv11";
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background-color: var(--color-clay);
-    color: #fff;
+    background-color: var(--color-clay-100);
+    color: var(--color-ink);
   }
 
-  /* Keyboard focus stays visible everywhere without adding noise for mouse users. */
   :focus-visible {
     outline: 2px solid var(--color-clay);
     outline-offset: 2px;
@@ -84,47 +82,39 @@
 @layer components {
   .display-heading {
     font-family: var(--font-display);
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.01em;
-    line-height: 1;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
   }
 
   .eyebrow {
-    font-family: var(--font-display);
-    font-weight: 700;
+    font-family: var(--font-body);
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.18em;
-    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    font-size: 0.6875rem;
   }
 
-  /*
-    The live site gives cards a hard offset edge in a second brand colour
-    rather than a soft shadow.
-  */
   .offset-card {
-    border: 2px solid var(--color-teal);
-    box-shadow: 0 6px 0 0 var(--color-clay);
+    border: 1px solid rgb(26 25 21 / 0.08);
+    box-shadow: 0 1px 2px rgb(26 25 21 / 0.04);
   }
 
   .offset-card-clay {
-    border: 2px solid var(--color-clay-300);
-    box-shadow: 0 6px 0 0 var(--color-clay);
+    border: 1px solid var(--color-clay-100);
+    box-shadow: 0 1px 2px rgb(26 25 21 / 0.04);
   }
 
-  .offset-button {
-    box-shadow: 0 5px 0 0 var(--color-clay-600);
-  }
-
-  .offset-button:active {
-    transform: translateY(3px);
-    box-shadow: 0 2px 0 0 var(--color-clay-600);
+  /* A hairline dot grid used behind marketing illustrations. */
+  .dot-grid {
+    background-image: radial-gradient(rgb(26 25 21 / 0.09) 1px, transparent 1px);
+    background-size: 22px 22px;
   }
 }
 
 /* ---------- Motion ---------- */
 
-@keyframes tribe-marquee {
+@keyframes larder-marquee {
   from {
     transform: translateX(0);
   }
@@ -134,17 +124,13 @@
 }
 
 .animate-marquee {
-  animation: tribe-marquee 32s linear infinite;
+  animation: larder-marquee 40s linear infinite;
 }
 
-.animate-marquee-fast {
-  animation: tribe-marquee 18s linear infinite;
-}
-
-@keyframes tribe-rise {
+@keyframes larder-page-in {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -152,13 +138,34 @@
   }
 }
 
+/* `backwards` drops the transform once finished, so fixed descendants still
+   position against the viewport. */
+.animate-page-in {
+  animation: larder-page-in 0.45s var(--ease-out-soft) backwards;
+}
+
+@keyframes larder-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: larder-rise 0.8s var(--ease-out-soft) both;
+}
+
 /* Scroll-reveal: elements start hidden and are released by an observer. */
 .reveal {
   opacity: 0;
-  transform: translateY(24px);
+  transform: translateY(16px);
   transition:
-    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.8s var(--ease-out-soft),
+    transform 0.8s var(--ease-out-soft);
 }
 
 .reveal.is-visible {
@@ -166,54 +173,111 @@
   transform: translateY(0);
 }
 
-@keyframes tribe-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  96% {
-    transform: scaleY(0.08);
-  }
-}
-
-.animate-blink {
-  transform-origin: center;
-  animation: tribe-blink 6s ease-in-out infinite;
-}
-
-@keyframes tribe-spin-slow {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-spin-slow {
-  animation: tribe-spin-slow 26s linear infinite;
-}
-
-@keyframes tribe-pulse-ring {
+@keyframes larder-pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 rgb(186 137 118 / 0.45);
+    box-shadow: 0 0 0 0 rgb(201 74 22 / 0.35);
   }
   70% {
-    box-shadow: 0 0 0 14px rgb(186 137 118 / 0);
+    box-shadow: 0 0 0 12px rgb(201 74 22 / 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgb(186 137 118 / 0);
+    box-shadow: 0 0 0 0 rgb(201 74 22 / 0);
   }
 }
 
 .animate-pulse-ring {
-  animation: tribe-pulse-ring 2s ease-out infinite;
+  animation: larder-pulse-ring 2s ease-out infinite;
+}
+
+/* Hero product preview: a count that fills in on a loop. */
+@keyframes larder-row-in {
+  0%,
+  6% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  14%,
+  88% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+}
+
+.animate-row-in {
+  animation: larder-row-in 9s var(--ease-out-soft) infinite both;
+}
+
+@keyframes larder-bar-fill {
+  0%,
+  8% {
+    transform: scaleX(0);
+  }
+  24%,
+  88% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+.animate-bar-fill {
+  transform-origin: left;
+  animation: larder-bar-fill 9s var(--ease-out-soft) infinite both;
+}
+
+@keyframes larder-scan {
+  0% {
+    transform: translateY(-10%);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  45% {
+    transform: translateY(100%);
+    opacity: 1;
+  }
+  55%,
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+.animate-scan {
+  animation: larder-scan 4.5s ease-in-out infinite;
+}
+
+@keyframes larder-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-float {
+  animation: larder-float 6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
-  .animate-marquee-fast,
-  .animate-blink,
-  .animate-spin-slow,
-  .animate-pulse-ring {
+  .animate-pulse-ring,
+  .animate-page-in,
+  .animate-rise,
+  .animate-row-in,
+  .animate-bar-fill,
+  .animate-scan,
+  .animate-float {
     animation: none;
   }
 

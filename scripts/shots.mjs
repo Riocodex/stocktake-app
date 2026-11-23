@@ -14,7 +14,7 @@ const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const ORIGIN = process.env.ORIGIN ?? "http://localhost:3000";
 const PORT = 9333;
 
-const [outDir = "/tmp/tribe-shots/app", email, password] = process.argv.slice(2);
+const [outDir = "/tmp/larder-shots/app", email, password] = process.argv.slice(2);
 
 const PUBLIC_PAGES = [
   ["site-home", "/"],
@@ -126,7 +126,7 @@ async function main() {
     "--disable-gpu",
     "--hide-scrollbars",
     "--window-size=1440,1000",
-    "--user-data-dir=/tmp/tribe-chrome-profile",
+    "--user-data-dir=/tmp/larder-chrome-profile",
     "about:blank",
   ]);
   chrome.stderr.on("data", () => {});

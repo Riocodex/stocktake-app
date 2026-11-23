@@ -11,6 +11,14 @@ import {
   STOCK_TAKE_STATUS,
   categoryMatchesArea,
 } from "@/lib/constants";
+import {
+  COUNT_METHOD_LABELS,
+  QUALITY_LABELS,
+  parseOpenedJson,
+  preferredCountMethod,
+  parseWeightJson,
+  reviewVariance,
+} from "@/lib/stock-measure";
 import { formatDateTime, formatMoney, formatRelative } from "@/lib/format";
 import {
   Badge,
@@ -123,6 +131,30 @@ export default async function StockTakeDetailPage({
         lineId: line?.id ?? null,
         countedQty: line?.countedQty ?? null,
         imageUrl: item.imageUrl ?? line?.photo?.url ?? null,
+        countMethod: item.countMethod,
+        savedMethod: line?.countMethod ?? null,
+        weighKind: item.weighKind,
+        defaultContainerCapacity: item.defaultContainerCapacity,
+        defaultContainerUnit: item.defaultContainerUnit,
+        defaultUnitsPerPack: item.defaultUnitsPerPack,
+        defaultBagWeight: item.defaultBagWeight,
+        defaultBagWeightUnit: item.defaultBagWeightUnit,
+        emptyBottleWeightG: item.emptyBottleWeightG,
+        fullBottleWeightG: item.fullBottleWeightG,
+        calibrationNotes: item.calibrationNotes,
+        calibratedAt: item.calibratedAt?.toISOString() ?? null,
+        defaultTareWeightG: item.defaultTareWeightG,
+        measureQuality: line?.measureQuality ?? null,
+        qualityLabel:
+          line?.measureQuality && line.measureQuality in QUALITY_LABELS
+            ? QUALITY_LABELS[line.measureQuality as keyof typeof QUALITY_LABELS]
+            : null,
+        fullCount: line?.fullCount ?? null,
+        measureSize: line?.measureSize ?? null,
+        measureSizeUnit: line?.measureSizeUnit ?? null,
+        looseQty: line?.looseQty ?? null,
+        opened: parseOpenedJson(line?.openedJson),
+        weight: parseWeightJson(line?.weightJson),
       };
     }),
   }));
@@ -151,7 +183,50 @@ export default async function StockTakeDetailPage({
     imageUrl: line.item.imageUrl ?? line.photo?.url ?? null,
     category: line.item.category.name,
     categoryId: line.item.category.id,
+    countMethod: line.countMethod ?? line.item.countMethod,
+    savedMethod: line.countMethod,
+    weighKind: line.item.weighKind,
+    defaultContainerCapacity: line.item.defaultContainerCapacity,
+    defaultContainerUnit: line.item.defaultContainerUnit,
+    defaultUnitsPerPack: line.item.defaultUnitsPerPack,
+    defaultBagWeight: line.item.defaultBagWeight,
+    defaultBagWeightUnit: line.item.defaultBagWeightUnit,
+    emptyBottleWeightG: line.item.emptyBottleWeightG,
+    fullBottleWeightG: line.item.fullBottleWeightG,
+    calibrationNotes: line.item.calibrationNotes,
+    calibratedAt: line.item.calibratedAt?.toISOString() ?? null,
+    defaultTareWeightG: line.item.defaultTareWeightG,
+    measureQuality: line.measureQuality,
+    qualityLabel:
+      line.measureQuality && line.measureQuality in QUALITY_LABELS
+        ? QUALITY_LABELS[line.measureQuality as keyof typeof QUALITY_LABELS]
+        : null,
+    fullCount: line.fullCount,
+    measureSize: line.measureSize,
+    measureSizeUnit: line.measureSizeUnit,
+    looseQty: line.looseQty,
+    opened: parseOpenedJson(line.openedJson),
+    weight: parseWeightJson(line.weightJson),
   }));
+
+  const varianceRows = stockTake.lines.map((line) => {
+    const expected = stockByItem.get(line.itemId)?.quantity ?? line.previousQty;
+    const review = reviewVariance(expected, line.countedQty, line.unitPrice);
+    const method = line.countMethod ?? line.item.countMethod;
+    return {
+      id: line.id,
+      name: line.item.brand ? `${line.item.brand} ${line.item.name}` : line.item.name,
+      unit: line.item.unit,
+      expected,
+      counted: line.countedQty,
+      methodLabel: COUNT_METHOD_LABELS[preferredCountMethod(method)],
+      qualityLabel:
+        line.measureQuality && line.measureQuality in QUALITY_LABELS
+          ? QUALITY_LABELS[line.measureQuality as keyof typeof QUALITY_LABELS]
+          : "Counted",
+      ...review,
+    };
+  });
 
   const lines: EditableLine[] = stockTake.lines.map((line) => ({
     id: line.id,
@@ -320,6 +395,7 @@ export default async function StockTakeDetailPage({
               lineCount={lines.length}
               totalValue={totalValue}
               note={stockTake.note}
+              variances={varianceRows}
             />
           ) : (
             <Card className="bg-sage-50">

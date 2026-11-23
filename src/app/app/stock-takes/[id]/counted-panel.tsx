@@ -58,6 +58,7 @@ export function CountedPanel({
               <p className="truncate text-sm font-semibold text-ink">{item.name}</p>
               <p className="truncate text-[11px] text-ink-muted">
                 {item.category} · {formatQty(item.countedQty ?? 0)} {item.unit}
+                {item.qualityLabel ? ` · ${item.qualityLabel}` : ""}
               </p>
             </div>
             <p className="shrink-0 text-sm font-semibold text-ink">

@@ -41,7 +41,7 @@ export type InvoiceExtractor = (
   mimeType: string,
 ) => Promise<InvoiceExtractionResult>;
 
-const SYSTEM_PROMPT = `You are an invoice document reader for TRiBE restaurants in Malta.
+const SYSTEM_PROMPT = `You are an invoice document reader for restaurants and hospitality businesses.
 
 Extract ONLY what is clearly visible on the supplier invoice (photo or PDF page image).
 

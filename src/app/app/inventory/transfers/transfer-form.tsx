@@ -393,7 +393,7 @@ export function TransferForm({
           value={note}
           onChange={(event) => setNote(event.target.value)}
           className="w-full rounded-2xl border border-ink/15 bg-white px-4 py-3 text-sm outline-none focus:border-clay"
-          placeholder="e.g. Balluta soft drinks, Valletta dry goods"
+          placeholder="e.g. Old Town soft drinks, Harbour Street dry goods"
         />
       </div>
 

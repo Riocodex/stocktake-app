@@ -16,15 +16,15 @@ import { useAuth } from "../auth";
 import { colors } from "../theme";
 
 const DEMO_ACCOUNTS = [
-  { email: "super@tribemalta.com", label: "Super admin · all outlets" },
-  { email: "valletta@tribemalta.com", label: "Outlet admin · Valletta" },
-  { email: "naxxar@tribemalta.com", label: "Outlet admin · Naxxar" },
+  { email: "super@juniperkitchen.com", label: "Super admin · all outlets" },
+  { email: "harbour@juniperkitchen.com", label: "Outlet admin · Harbour Street" },
+  { email: "hillcrest@juniperkitchen.com", label: "Outlet admin · Hillcrest" },
 ];
 
 export function LoginScreen() {
   const { login } = useAuth();
-  const [email, setEmail] = useState("super@tribemalta.com");
-  const [password, setPassword] = useState("tribe1234");
+  const [email, setEmail] = useState("super@juniperkitchen.com");
+  const [password, setPassword] = useState("demo1234");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -98,7 +98,7 @@ export function LoginScreen() {
               key={account.email}
               onPress={() => {
                 setEmail(account.email);
-                setPassword("tribe1234");
+                setPassword("demo1234");
                 setError(null);
               }}
               style={[
@@ -111,7 +111,7 @@ export function LoginScreen() {
             </Pressable>
           ))}
           <Text style={styles.demoHint}>
-            Password for every demo account: tribe1234
+            Password for every demo account: demo1234
           </Text>
         </View>
       </View>

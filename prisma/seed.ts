@@ -25,7 +25,7 @@ const SHELF_PHOTOS = [
   "https://images.unsplash.com/photo-1571091718767-18b5b1457add?auto=format&fit=crop&w=1200&q=70",
 ];
 
-const DEMO_PASSWORD = "tribe1234";
+const DEMO_PASSWORD = "demo1234";
 
 type ItemSeed = {
   sku: string;
@@ -41,8 +41,8 @@ type ItemSeed = {
 
 const CATALOGUE: Record<string, ItemSeed[]> = {
   "Coffee & Tea": [
-    { sku: "COF-001", name: "Espresso Beans 1kg", brand: "Tribe House Blend", unit: "bag", packSize: "1 kg", referencePrice: 18.5, parLevel: 12, lowStockThreshold: 4, aliases: "house blend,coffee beans,espresso beans" },
-    { sku: "COF-002", name: "Decaf Beans 1kg", brand: "Tribe", unit: "bag", packSize: "1 kg", referencePrice: 19.9, parLevel: 4, lowStockThreshold: 1, aliases: "decaf,decaffeinated beans" },
+    { sku: "COF-001", name: "Espresso Beans 1kg", brand: "Juniper House Blend", unit: "bag", packSize: "1 kg", referencePrice: 18.5, parLevel: 12, lowStockThreshold: 4, aliases: "house blend,coffee beans,espresso beans" },
+    { sku: "COF-002", name: "Decaf Beans 1kg", brand: "Juniper", unit: "bag", packSize: "1 kg", referencePrice: 19.9, parLevel: 4, lowStockThreshold: 1, aliases: "decaf,decaffeinated beans" },
     { sku: "COF-003", name: "Matcha Powder 250g", brand: "Kyoto Green", unit: "tin", packSize: "250 g", referencePrice: 24, parLevel: 3, lowStockThreshold: 1, aliases: "matcha,green tea powder" },
     { sku: "TEA-001", name: "English Breakfast Tea", brand: "Leaf & Co", unit: "box", packSize: "100 bags", referencePrice: 8.4, parLevel: 6, lowStockThreshold: 2, aliases: "breakfast tea,black tea" },
     { sku: "TEA-002", name: "Peppermint Tea", brand: "Leaf & Co", unit: "box", packSize: "100 bags", referencePrice: 8.9, parLevel: 4, lowStockThreshold: 1, aliases: "mint tea,peppermint" },
@@ -57,16 +57,16 @@ const CATALOGUE: Record<string, ItemSeed[]> = {
     { sku: "DAI-006", name: "Butter Unsalted 500g", brand: "Kerrygold", unit: "block", packSize: "500 g", referencePrice: 4.65, parLevel: 20, lowStockThreshold: 6, aliases: "butter,unsalted butter" },
     { sku: "DAI-007", name: "Cheddar Mature 2kg", brand: "Cathedral City", unit: "block", packSize: "2 kg", referencePrice: 18.9, parLevel: 8, lowStockThreshold: 2, aliases: "cheddar,cheese" },
     { sku: "DAI-008", name: "Halloumi 250g", brand: "Petrou", unit: "pack", packSize: "250 g", referencePrice: 3.4, parLevel: 24, lowStockThreshold: 8, aliases: "halloumi,grilling cheese" },
-    { sku: "DAI-009", name: "Free Range Eggs", brand: "Malta Farm", unit: "tray", packSize: "30 eggs", referencePrice: 6.8, parLevel: 24, lowStockThreshold: 8, aliases: "eggs,free range eggs,egg tray" },
+    { sku: "DAI-009", name: "Free Range Eggs", brand: "Meadow Farm", unit: "tray", packSize: "30 eggs", referencePrice: 6.8, parLevel: 24, lowStockThreshold: 8, aliases: "eggs,free range eggs,egg tray" },
     { sku: "DAI-010", name: "Vegan Cream Cheese 1kg", brand: "Violife", unit: "tub", packSize: "1 kg", referencePrice: 9.5, parLevel: 6, lowStockThreshold: 2, aliases: "vegan cheese,violife,cream cheese" },
   ],
   "Bakery": [
-    { sku: "BAK-001", name: "Sourdough Loaf", brand: "Tribe Bakery", unit: "loaf", referencePrice: 3.2, parLevel: 40, lowStockThreshold: 12, aliases: "sourdough,bread,loaf" },
-    { sku: "BAK-002", name: "Brioche Bun", brand: "Tribe Bakery", unit: "unit", referencePrice: 0.75, parLevel: 120, lowStockThreshold: 40, aliases: "brioche,burger bun,bun" },
-    { sku: "BAK-003", name: "Croissant Butter", brand: "Tribe Bakery", unit: "unit", referencePrice: 1.1, parLevel: 80, lowStockThreshold: 24, aliases: "croissant,butter croissant" },
+    { sku: "BAK-001", name: "Sourdough Loaf", brand: "Juniper Bakery", unit: "loaf", referencePrice: 3.2, parLevel: 40, lowStockThreshold: 12, aliases: "sourdough,bread,loaf" },
+    { sku: "BAK-002", name: "Brioche Bun", brand: "Juniper Bakery", unit: "unit", referencePrice: 0.75, parLevel: 120, lowStockThreshold: 40, aliases: "brioche,burger bun,bun" },
+    { sku: "BAK-003", name: "Croissant Butter", brand: "Juniper Bakery", unit: "unit", referencePrice: 1.1, parLevel: 80, lowStockThreshold: 24, aliases: "croissant,butter croissant" },
     { sku: "BAK-004", name: "Gluten Free Bread", brand: "Schar", unit: "loaf", referencePrice: 4.1, parLevel: 12, lowStockThreshold: 4, aliases: "gluten free bread,gf bread" },
-    { sku: "BAK-005", name: "Banana Bread Slice", brand: "Tribe Bakery", unit: "slice", referencePrice: 2.4, parLevel: 30, lowStockThreshold: 8, aliases: "banana bread" },
-    { sku: "BAK-006", name: "Bagel Plain", brand: "Tribe Bakery", unit: "unit", referencePrice: 0.9, parLevel: 60, lowStockThreshold: 20, aliases: "bagel,plain bagel" },
+    { sku: "BAK-005", name: "Banana Bread Slice", brand: "Juniper Bakery", unit: "slice", referencePrice: 2.4, parLevel: 30, lowStockThreshold: 8, aliases: "banana bread" },
+    { sku: "BAK-006", name: "Bagel Plain", brand: "Juniper Bakery", unit: "unit", referencePrice: 0.9, parLevel: 60, lowStockThreshold: 20, aliases: "bagel,plain bagel" },
   ],
   "Fruit & Veg": [
     { sku: "FRV-001", name: "Avocado", unit: "unit", referencePrice: 1.45, parLevel: 120, lowStockThreshold: 30, aliases: "avocado,avo,hass avocado" },
@@ -82,7 +82,7 @@ const CATALOGUE: Record<string, ItemSeed[]> = {
   ],
   "Dry Goods": [
     { sku: "DRY-001", name: "Rolled Oats 5kg", brand: "Flahavan's", unit: "bag", packSize: "5 kg", referencePrice: 9.8, parLevel: 8, lowStockThreshold: 2, aliases: "oats,rolled oats,porridge oats" },
-    { sku: "DRY-002", name: "Granola House 3kg", brand: "Tribe", unit: "bag", packSize: "3 kg", referencePrice: 16.5, parLevel: 6, lowStockThreshold: 2, aliases: "granola,house granola" },
+    { sku: "DRY-002", name: "Granola House 3kg", brand: "Juniper", unit: "bag", packSize: "3 kg", referencePrice: 16.5, parLevel: 6, lowStockThreshold: 2, aliases: "granola,house granola" },
     { sku: "DRY-003", name: "Maple Syrup 1L", brand: "Clarks", unit: "bottle", packSize: "1 L", referencePrice: 12.9, parLevel: 8, lowStockThreshold: 2, aliases: "maple syrup,syrup" },
     { sku: "DRY-004", name: "Olive Oil Extra Virgin 5L", brand: "Zejtun", unit: "tin", packSize: "5 L", referencePrice: 38.5, parLevel: 6, lowStockThreshold: 2, aliases: "olive oil,evoo" },
     { sku: "DRY-005", name: "Sea Salt Flakes 1kg", brand: "Maldon", unit: "box", packSize: "1 kg", referencePrice: 11.2, parLevel: 4, lowStockThreshold: 1, aliases: "salt,sea salt,maldon" },
@@ -123,68 +123,68 @@ const CATALOGUE: Record<string, ItemSeed[]> = {
     { sku: "PAC-005", name: "Napkins Recycled", unit: "pack", packSize: "1000 napkins", referencePrice: 9.2, parLevel: 10, lowStockThreshold: 3, aliases: "napkins,serviettes" },
   ],
   "Merch": [
-    { sku: "MER-001", name: "TRiBE Tee Sand", unit: "unit", packSize: "M", referencePrice: 12, parLevel: 20, lowStockThreshold: 5, aliases: "t shirt,tee,tribe tee" },
-    { sku: "MER-002", name: "TRiBE Tote Bag", unit: "unit", referencePrice: 8.5, parLevel: 25, lowStockThreshold: 6, aliases: "tote,tote bag,bag" },
-    { sku: "MER-003", name: "TRiBE Keep Cup", unit: "unit", referencePrice: 14, parLevel: 18, lowStockThreshold: 4, aliases: "keep cup,reusable cup,travel mug" },
-    { sku: "MER-004", name: "TRiBE Cap", unit: "unit", referencePrice: 11, parLevel: 15, lowStockThreshold: 4, aliases: "cap,hat,baseball cap" },
+    { sku: "MER-001", name: "Juniper Tee Sand", unit: "unit", packSize: "M", referencePrice: 12, parLevel: 20, lowStockThreshold: 5, aliases: "t shirt,tee,juniper tee" },
+    { sku: "MER-002", name: "Juniper Tote Bag", unit: "unit", referencePrice: 8.5, parLevel: 25, lowStockThreshold: 6, aliases: "tote,tote bag,bag" },
+    { sku: "MER-003", name: "Juniper Keep Cup", unit: "unit", referencePrice: 14, parLevel: 18, lowStockThreshold: 4, aliases: "keep cup,reusable cup,travel mug" },
+    { sku: "MER-004", name: "Juniper Cap", unit: "unit", referencePrice: 11, parLevel: 15, lowStockThreshold: 4, aliases: "cap,hat,baseball cap" },
   ],
 };
 
-// Mirrors the five real TRiBE outlets listed on tribemalta.com.
+// A fictional restaurant group used for demos.
 const OUTLETS = [
   {
-    name: "TRiBE Valletta",
-    slug: "valletta",
-    address: "84, South Street, Valletta",
-    city: "Valletta",
-    phone: "+356 2713 4638",
-    adminName: "Sara Borg",
-    adminEmail: "valletta@tribemalta.com",
+    name: "Juniper Harbour Street",
+    slug: "harbour-street",
+    address: "12 Harbour Street, Old Port",
+    city: "Old Port",
+    phone: "+44 20 7946 0101",
+    adminName: "Sara Bennett",
+    adminEmail: "harbour@juniperkitchen.com",
     /** Multiplier applied to par levels to create a distinct stock profile. */
     fill: 0.82,
     priceDrift: 1,
   },
   {
-    name: "TRiBE Balluta",
-    slug: "balluta",
-    address: "Balluta Buildings, Shop 5, Pjazza Balluta, St Julian's",
-    city: "St Julian's",
-    phone: "+356 2713 4638",
-    adminName: "Marta Vella",
-    adminEmail: "balluta@tribemalta.com",
+    name: "Juniper Old Town",
+    slug: "old-town",
+    address: "4 Market Lane, Old Town",
+    city: "Old Town",
+    phone: "+44 20 7946 0102",
+    adminName: "Marta Reyes",
+    adminEmail: "oldtown@juniperkitchen.com",
     fill: 0.64,
     priceDrift: 1.04,
   },
   {
-    name: "TRiBE Mercury Tower",
-    slug: "mercury-tower",
-    address: "Mercury Tower, St Julian's",
-    city: "St Julian's",
-    phone: "+356 2713 4638",
-    adminName: "Luke Camilleri",
-    adminEmail: "mercury@tribemalta.com",
+    name: "Juniper Riverside",
+    slug: "riverside",
+    address: "Unit 3, Riverside Quay",
+    city: "Riverside",
+    phone: "+44 20 7946 0103",
+    adminName: "Luke Carter",
+    adminEmail: "riverside@juniperkitchen.com",
     fill: 0.45,
     priceDrift: 1.08,
   },
   {
-    name: "TRiBE Naxxar",
-    slug: "naxxar",
-    address: "Behind the main church, 9A Parish Street, Naxxar",
-    city: "Naxxar",
-    phone: "+356 2713 4638",
-    adminName: "Andre Zammit",
-    adminEmail: "naxxar@tribemalta.com",
+    name: "Juniper Hillcrest",
+    slug: "hillcrest",
+    address: "9 Church Square, Hillcrest",
+    city: "Hillcrest",
+    phone: "+44 20 7946 0104",
+    adminName: "Andre Walsh",
+    adminEmail: "hillcrest@juniperkitchen.com",
     fill: 0.93,
     priceDrift: 0.97,
   },
   {
-    name: "TRiBE San Gwann",
-    slug: "san-gwann",
-    address: "Corner with Triq in-Narcis, Felic Borg, San Gwann",
-    city: "San Gwann",
-    phone: "+356 2713 4638",
-    adminName: "Elena Muscat",
-    adminEmail: "sangwann@tribemalta.com",
+    name: "Juniper Northgate",
+    slug: "northgate",
+    address: "21 Northgate Road, Northgate",
+    city: "Northgate",
+    phone: "+44 20 7946 0105",
+    adminName: "Elena Moss",
+    adminEmail: "northgate@juniperkitchen.com",
     fill: 0.71,
     priceDrift: 1.02,
   },
@@ -261,8 +261,8 @@ async function main() {
 
   await prisma.user.create({
     data: {
-      email: "super@tribemalta.com",
-      name: "Nadine Grech",
+      email: "super@juniperkitchen.com",
+      name: "Nadine Gray",
       passwordHash,
       role: ROLES.SUPER_ADMIN,
     },
@@ -270,7 +270,7 @@ async function main() {
 
   await prisma.user.create({
     data: {
-      email: "ops@tribemalta.com",
+      email: "ops@juniperkitchen.com",
       name: "Group Operations",
       passwordHash,
       role: ROLES.SUPER_ADMIN,
@@ -556,9 +556,9 @@ async function main() {
 
   console.log("\nSeed complete:", counts);
   console.log(`\nAll demo accounts use the password: ${DEMO_PASSWORD}`);
-  console.log("  super@tribemalta.com   → Super admin (all outlets)");
+  console.log("  super@juniperkitchen.com     → Super admin (all outlets)");
   for (const outlet of OUTLETS) {
-    console.log(`  ${outlet.adminEmail.padEnd(22)} → ${outlet.name}`);
+    console.log(`  ${outlet.adminEmail.padEnd(28)} → ${outlet.name}`);
   }
 }
 

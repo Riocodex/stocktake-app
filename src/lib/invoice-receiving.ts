@@ -266,7 +266,7 @@ export type ReceiveLineInput = {
 };
 
 /**
- * One-step TRiBE goods-receipt workflow:
+ * One-step goods-receipt workflow:
  * save/confirm the invoice document AND receive stock in one atomic action.
  * Upload/extract alone never changes stock — only this confirmation does.
  */

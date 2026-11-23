@@ -1,17 +1,29 @@
 import { PrismaClient } from "@/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
 
 function createClient() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error(
+      "DATABASE_URL is missing. Use a Postgres connection string (Neon or Prisma Postgres works on Vercel).",
+    );
+  }
+  if (connectionString.startsWith("file:")) {
+    throw new Error(
+      "This app now uses Postgres. Replace DATABASE_URL with a hosted Postgres connection string.",
+    );
+  }
+
+  const pool = new Pool({ connectionString });
   return new PrismaClient({
-    adapter: new PrismaBetterSqlite3({
-      url: process.env.DATABASE_URL ?? "file:./dev.db",
-    }),
+    adapter: new PrismaPg(pool),
   });
 }
 
 // Bump this after schema fields/models are added so a hot-reloaded process does
 // not keep serving a PrismaClient that was built against the old shape.
-const CLIENT_GENERATION = "invoice-receiving-v3-onestep";
+const CLIENT_GENERATION = "postgres-pg-v1";
 
 function clientHasPurchasingModels(
   client: ReturnType<typeof createClient> | undefined,
@@ -44,8 +56,7 @@ if (
   globalForPrisma.prismaGeneration = CLIENT_GENERATION;
 }
 
-export const prisma =
-  globalForPrisma.prisma ?? createClient();
+export const prisma = globalForPrisma.prisma ?? createClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;

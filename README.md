@@ -1,12 +1,14 @@
-# TRiBE — Website + AI Stock Take
+# Larder — Stock control for restaurants
 
 Two things in one Next.js app:
 
 | Path | What it is |
 | --- | --- |
-| `/` | The public TRiBE Malta restaurant site (home, menu, locations, story, events, shop) |
-| `/app` | The staff stock-take **website**, behind a login |
-| `mobile/` | The staff stock-take **phone app** (Expo / iOS / Android) |
+| `/` | The public product landing page |
+| `/app` | The stock-control **web app**, behind a login |
+| `mobile/` | The companion **phone app** (Expo / iOS / Android) |
+
+The product name, tagline and contact email live in `src/lib/brand.ts`.
 
 The stock-take app reads shelf photos with a vision model, counts the units,
 reads any visible price tags, and updates the inventory once a human has
@@ -16,33 +18,47 @@ reviewed the numbers.
 
 ## Quick start
 
-Requires **Node 20 or newer** (developed on Node 22).
+Requires **Node 20 or newer** (developed on Node 22) and a **Postgres** database
+(Neon or Prisma Postgres). SQLite is no longer used — Vercel needs a hosted DB.
 
 ```bash
+cp .env.example .env   # set DATABASE_URL and AUTH_SECRET
 npm install
-npm run setup      # generates the Prisma client, creates the SQLite DB, seeds demo data
-npm run dev        # http://localhost:3111
+npm run setup          # prisma generate + db push + seed
+npm run dev            # http://localhost:3111
 ```
 
-`npm run setup` is a one-time step. After that, `npm run dev` is all you need
-for the website (http://localhost:3111).
+### Public Vercel deploy
+
+The production site is at **https://larder-stocktake.vercel.app**.
+
+```bash
+npx vercel link --yes
+npx vercel env add DATABASE_URL production
+npx vercel env add AUTH_SECRET production
+npx vercel --prod --yes
+```
+
+Seed the hosted database once with `npm run db:seed` against that same
+`DATABASE_URL`. Photo uploads still write to the server filesystem, so on
+Vercel they will not persist across deploys — use quantity entry for now.
 
 The phone app lives in the `mobile/` folder and does not replace the website.
 See [mobile/README.md](mobile/README.md) to run it in Expo Go.
 
 ### Demo accounts
 
-Every seeded account uses the password **`tribe1234`**.
+Every seeded account uses the password **`demo1234`**.
 
 | Email | Access |
 | --- | --- |
-| `super@tribemalta.com` | Super admin — every outlet |
-| `ops@tribemalta.com` | Super admin — every outlet |
-| `valletta@tribemalta.com` | Outlet admin — TRiBE Valletta |
-| `balluta@tribemalta.com` | Outlet admin — TRiBE Balluta |
-| `mercury@tribemalta.com` | Outlet admin — TRiBE Mercury Tower |
-| `naxxar@tribemalta.com` | Outlet admin — TRiBE Naxxar |
-| `sangwann@tribemalta.com` | Outlet admin — TRiBE San Gwann |
+| `super@juniperkitchen.com` | Super admin — every outlet |
+| `ops@juniperkitchen.com` | Super admin — every outlet |
+| `harbour@juniperkitchen.com` | Outlet admin — Juniper Harbour Street |
+| `oldtown@juniperkitchen.com` | Outlet admin — Juniper Old Town |
+| `riverside@juniperkitchen.com` | Outlet admin — Juniper Riverside |
+| `hillcrest@juniperkitchen.com` | Outlet admin — Juniper Hillcrest |
+| `northgate@juniperkitchen.com` | Outlet admin — Juniper Northgate |
 
 ---
 
@@ -149,11 +165,11 @@ they need Google Chrome installed at the usual macOS path:
 
 ```bash
 # Signs in and writes full-page + viewport screenshots of every screen
-node scripts/shots.mjs /tmp/tribe-shots super@tribemalta.com tribe1234
+node scripts/shots.mjs /tmp/larder-shots super@juniperkitchen.com demo1234
 
 # Confirms an outlet admin cannot open another outlet's records.
 # Pass their own count last as a control: it should read LEAKED.
-node scripts/check-scoping.mjs valletta@tribemalta.com tribe1234 \
+node scripts/check-scoping.mjs harbour@juniperkitchen.com demo1234 \
   /app/outlets /app/team /app/stock-takes/<some-other-outlets-id>
 ```
 
@@ -167,35 +183,32 @@ prisma/
   seed.ts                5 outlets, 68 products, users, stock and count history
 src/
   app/
-    (site)/              Public restaurant site
-    login/               Staff sign in
-    app/                 Stock-take app (dashboard, counts, inventory, outlets, team)
+    (site)/              Landing page
+    login/               Sign in
+    app/                 Stock-control app (dashboard, counts, inventory, outlets, team)
     api/stock-takes/[id]/photos/   Photo upload + analysis endpoint
   components/
-    brand/marks.tsx      Eye, hamsa, moon and sun brand marks as SVG
-    site/                Public site building blocks
-    app/                 Admin navigation and outlet switcher
+    brand/marks.tsx      Logo and logo mark
+    marketing/           Landing page header, footer, hero preview, scroll reveal
+    app/                 App navigation and outlet switcher
     ui.tsx               Shared primitives
   lib/
+    brand.ts             Product name, tagline, contact email
     ai.ts                Vision analysis + simulation fallback
     matching.ts          Detected label → catalogue item
     stock.ts             Draft lines and the submit transaction
     auth.ts              Sessions, roles, outlet scoping
     queries.ts           Dashboard and reporting queries
-public/brand/            Logo artwork (PNG + original PDF)
 ```
 
 ## Design
 
-The public site follows tribemalta.com. Colours were sampled from the supplied
-logo artwork and from the live site: clay `#BD8771`, sage `#92C1BE`, deep teal
-`#225567`, cocoa `#60362E`. Type is Baloo 2 (display) with Nunito (body), the
-closest web pairing to TRiBE's rounded lettering. The brand marks in
-`src/components/brand/marks.tsx` are vector recreations so they can be tinted
-and scaled; the original PDFs are in `public/brand`.
-
-Food photography is hot-linked from Unsplash for the demo — replace the `image`
-fields in `src/lib/site-content.ts` with real TRiBE photography.
+Tokens live in `src/app/globals.css`. The colour names are roles: `clay` is the
+ember brand accent (`#C94A16`), `sage` the supporting green for positive states,
+`cream` the neutral canvas and `ink` the text colour. Type is Bricolage
+Grotesque (display) with Instrument Sans (body). Motion is limited to scroll
+reveals, a short page fade in the app and the looping hero preview, and all of
+it is switched off under `prefers-reduced-motion`.
 
 ## Notes and limitations
 
@@ -203,7 +216,6 @@ fields in `src/lib/site-content.ts` with real TRiBE photography.
   `datasource` provider and adapter in `src/lib/db.ts` for Postgres.
 - **Uploads go to `public/uploads`** on local disk. For multi-server hosting,
   point the upload route at S3 or similar.
-- The public site's cart and checkout are presentational only.
 - There is no user-management UI yet; add users via `prisma/seed.ts` or Prisma
   Studio (`npx prisma studio`).
 

@@ -18,7 +18,11 @@ import { ApiError, api, money, qty } from "../api";
 import { useAuth } from "../auth";
 import type { RootStackParamList } from "../navigation";
 import { colors } from "../theme";
+import type { WeightSnapshot } from "../../../src/lib/stock-measure";
+import { MeasurePad } from "../measure-pad";
 import { Badge, Eyebrow, PrimaryButton, ProductThumb, ProgressRing } from "../ui";
+
+type Opened = { percent: number; capacity?: number | null; capacityUnit?: string | null };
 
 type Item = {
   id: string;
@@ -30,6 +34,28 @@ type Item = {
   lineId: string | null;
   countedQty: number | null;
   imageUrl: string | null;
+  countMethod?: string;
+  countMethodLabel?: string;
+  defaultContainerCapacity?: number | null;
+  defaultContainerUnit?: string | null;
+  defaultUnitsPerPack?: number | null;
+  defaultBagWeight?: number | null;
+  defaultBagWeightUnit?: string | null;
+  savedMethod?: string | null;
+  weighKind?: string | null;
+  emptyBottleWeightG?: number | null;
+  fullBottleWeightG?: number | null;
+  calibrationNotes?: string | null;
+  defaultTareWeightG?: number | null;
+  weight?: WeightSnapshot | null;
+  measureQuality?: string | null;
+  qualityLabel?: string | null;
+  fullCount?: number | null;
+  measureSize?: number | null;
+  measureSizeUnit?: string | null;
+  looseQty?: number | null;
+  opened?: Opened[];
+  variance?: { difference: number; valueDifference: number; significant: boolean } | null;
 };
 
 type Category = { id: string; name: string; items: Item[] };
@@ -55,6 +81,10 @@ type Detail = {
     unit: string;
     unitPrice: number;
     imageUrl: string | null;
+    onRecord?: number;
+    qualityLabel?: string | null;
+    countMethod?: string | null;
+    variance?: { difference: number; valueDifference: number; significant: boolean } | null;
   }[];
   photos: {
     id: string;
@@ -97,14 +127,39 @@ export function TakeScreen() {
     }, [load]),
   );
 
-  async function countItem(item: Item, value: string, price?: string) {
+  async function countItem(
+    item: Item,
+    value: string,
+    price?: string,
+    measurement?: {
+      method: string;
+      quantity?: number | null;
+      fullCount?: number | null;
+      size?: number | null;
+      sizeUnit?: string | null;
+      looseQty?: number | null;
+      opened?: Opened[];
+      weight?: {
+        kind: "LIQUID" | "BULK";
+        emptyWeightG?: number | null;
+        fullWeightG?: number | null;
+        bottles?: { weightG: number }[];
+        containers?: {
+          mode: "GROSS" | "NET";
+          grossWeightG?: number | null;
+          tareWeightG?: number | null;
+          netWeightG?: number | null;
+        }[];
+      } | null;
+    },
+  ) {
     if (!token || !detail?.isDraft) return;
     const countedQty = Number(value);
-    if (!Number.isFinite(countedQty) || value === "") return;
+    if (!measurement && (!Number.isFinite(countedQty) || value === "")) return;
     try {
       await api.post(`/api/mobile/stock-takes/${route.params.id}/count`, token, {
         itemId: item.id,
-        countedQty,
+        ...(measurement ? { measurement } : { countedQty }),
         ...(detail.canEditPrices && price
           ? { unitPrice: Number(price) }
           : {}),
@@ -328,6 +383,26 @@ export function TakeScreen() {
 
       {detail.isDraft ? (
         <View style={styles.submitBox}>
+          {detail.counted.some((row) => row.variance && row.variance.difference !== 0) ? (
+            <View style={styles.card}>
+              <Text style={styles.itemName}>Variance review</Text>
+              <Text style={styles.copy}>
+                Differences from the quantity on record. Sales are not deducted yet, so this is not wastage.
+              </Text>
+              {detail.counted
+                .filter((row) => row.variance && row.variance.difference !== 0)
+                .map((row) => (
+                  <Text
+                    key={row.lineId}
+                    style={[styles.copy, row.variance?.significant && { color: colors.clayDark, fontWeight: "700" }]}
+                  >
+                    {row.name}: on record {qty(row.onRecord ?? 0)} → {qty(row.countedQty)} {row.unit}
+                    {row.qualityLabel ? ` · ${row.qualityLabel}` : ""}
+                    {row.variance ? ` · ${money(row.variance.valueDifference)}` : ""}
+                  </Text>
+                ))}
+            </View>
+          ) : null}
           <TextInput
             placeholder="Note for the next person"
             placeholderTextColor={colors.muted}
@@ -372,7 +447,32 @@ function ItemRow({
   item: Item;
   editable: boolean;
   canEditPrices: boolean;
-  onCount: (item: Item, value: string, price?: string) => void;
+  onCount: (
+    item: Item,
+    value: string,
+    price?: string,
+    measurement?: {
+      method: string;
+      quantity?: number | null;
+      fullCount?: number | null;
+      size?: number | null;
+      sizeUnit?: string | null;
+      looseQty?: number | null;
+      opened?: Opened[];
+      weight?: {
+        kind: "LIQUID" | "BULK";
+        emptyWeightG?: number | null;
+        fullWeightG?: number | null;
+        bottles?: { weightG: number }[];
+        containers?: {
+          mode: "GROSS" | "NET";
+          grossWeightG?: number | null;
+          tareWeightG?: number | null;
+          netWeightG?: number | null;
+        }[];
+      } | null;
+    },
+  ) => void;
   onUncount: (item: Item) => void;
 }) {
   const [value, setValue] = useState(
@@ -380,27 +480,72 @@ function ItemRow({
   );
   const [price, setPrice] = useState(String(item.unitPrice));
   const counted = item.lineId !== null;
-  const variance = item.countedQty !== null ? item.countedQty - item.onRecord : null;
+  const variance = item.variance?.difference ?? (item.countedQty !== null ? item.countedQty - item.onRecord : null);
+  const structured =
+    item.countMethod === "PACK" ||
+    item.countMethod === "LIQUID" ||
+    item.countMethod === "BULK" ||
+    item.countMethod === "WEIGH";
 
   return (
-    <View style={styles.item}>
-      <Pressable
-        onPress={() => (counted && editable ? onUncount(item) : undefined)}
-        style={[styles.bubble, counted && styles.bubbleOn]}
-      />
-      <ProductThumb uri={item.imageUrl} name={item.name} size={40} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.itemName}>{item.name}</Text>
-        <Text style={styles.copy}>
-          on record {qty(item.onRecord)} {item.unit}
-          {canEditPrices ? ` · ${money(item.unitPrice)}` : ""}
-          {variance !== null && variance !== 0
-            ? ` · ${variance > 0 ? "+" : ""}${qty(variance)}`
-            : ""}
-        </Text>
+    <View style={[styles.item, item.variance?.significant && { backgroundColor: "#f8efe4" }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <Pressable
+          onPress={() => (counted && editable ? onUncount(item) : undefined)}
+          style={[styles.bubble, counted && styles.bubbleOn]}
+        />
+        <ProductThumb uri={item.imageUrl} name={item.name} size={40} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.itemName}>{item.name}</Text>
+          <Text style={styles.copy}>
+            {item.countMethodLabel ? `${item.countMethodLabel} · ` : ""}
+            on record {qty(item.onRecord)} {item.unit}
+            {item.qualityLabel ? ` · ${item.qualityLabel}` : ""}
+            {canEditPrices ? ` · ${money(item.unitPrice)}` : ""}
+            {variance !== null && variance !== 0
+              ? ` · ${variance > 0 ? "+" : ""}${qty(variance)}`
+              : ""}
+          </Text>
+        </View>
+        {!editable || structured ? (
+          <Text style={styles.itemName}>
+            {item.countedQty !== null ? qty(item.countedQty) : "—"}
+          </Text>
+        ) : null}
       </View>
-      {editable ? (
-        <View>
+      {editable && structured ? (
+        <MeasurePad
+          item={{
+            id: item.id,
+            name: item.name,
+            unit: item.unit,
+            countMethod: item.countMethod || "DIRECT",
+            savedMethod: item.savedMethod,
+            weighKind: item.weighKind,
+            defaultContainerCapacity: item.defaultContainerCapacity ?? null,
+            defaultContainerUnit: item.defaultContainerUnit ?? null,
+            defaultUnitsPerPack: item.defaultUnitsPerPack ?? null,
+            defaultBagWeight: item.defaultBagWeight ?? null,
+            defaultBagWeightUnit: item.defaultBagWeightUnit ?? null,
+            emptyBottleWeightG: item.emptyBottleWeightG,
+            fullBottleWeightG: item.fullBottleWeightG,
+            calibrationNotes: item.calibrationNotes,
+            defaultTareWeightG: item.defaultTareWeightG,
+            unitPrice: item.unitPrice,
+            countedQty: item.countedQty,
+            measureQuality: item.measureQuality ?? null,
+            fullCount: item.fullCount ?? null,
+            measureSize: item.measureSize ?? null,
+            measureSizeUnit: item.measureSizeUnit ?? null,
+            looseQty: item.looseQty ?? null,
+            opened: item.opened ?? [],
+            weight: item.weight,
+          }}
+          onSave={(measurement) => onCount(item, "", price, measurement)}
+        />
+      ) : null}
+      {editable && !structured ? (
+        <View style={{ marginTop: 8, alignItems: "flex-end" }}>
           <TextInput
             keyboardType="decimal-pad"
             value={value}
@@ -420,11 +565,7 @@ function ItemRow({
             />
           ) : null}
         </View>
-      ) : (
-        <Text style={styles.itemName}>
-          {item.countedQty !== null ? qty(item.countedQty) : "—"}
-        </Text>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -451,9 +592,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: "800" },
   chevron: { color: colors.muted, fontSize: 22, fontWeight: "700" },
   item: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
+    gap: 4,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: StyleSheet.hairlineWidth,

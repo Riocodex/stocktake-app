@@ -15,6 +15,8 @@ import {
   nextStockTakeReference,
   submitStockTake as commitStockTake,
 } from "@/lib/stock";
+import { StockCountError, recordStockCount } from "@/lib/stock-count";
+import { parseCountRequest } from "@/lib/stock-measure";
 
 export type ActionResult = { error: string | null; message?: string };
 
@@ -93,14 +95,30 @@ export async function updateLineAction(
   if (!line) return { error: "That line no longer exists." };
 
   let canEditPrices = false;
+  let editorId = "";
   try {
     const loaded = await loadEditableStockTake(line.stockTakeId);
     canEditPrices = isSuperAdmin(loaded.user);
+    editorId = loaded.user.id;
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Not allowed." };
   }
 
-  const data: { countedQty?: number; unitPrice?: number; source?: string } = {};
+  const data: {
+    countedQty?: number;
+    unitPrice?: number;
+    source?: string;
+    countMethod?: string;
+    measureQuality?: string;
+    fullCount?: null;
+    measureSize?: null;
+    measureSizeUnit?: null;
+    looseQty?: null;
+    openedJson?: null;
+    weightJson?: null;
+    measuredById?: string;
+    measuredAt?: Date;
+  } = {};
 
   if (quantityRaw !== null) {
     const quantity = Number(quantityRaw);
@@ -108,6 +126,17 @@ export async function updateLineAction(
       return { error: "Quantity must be zero or more." };
     }
     data.countedQty = Math.round(quantity * 100) / 100;
+    // A typed quantity replaces any pack, liquid or bag breakdown.
+    data.countMethod = "DIRECT";
+    data.measureQuality = "MANUAL";
+    data.fullCount = null;
+    data.measureSize = null;
+    data.measureSizeUnit = null;
+    data.looseQty = null;
+    data.openedJson = null;
+    data.weightJson = null;
+    data.measuredById = editorId;
+    data.measuredAt = new Date();
   }
 
   if (priceRaw !== null && canEditPrices) {
@@ -164,57 +193,98 @@ export async function addLineAction(
     return { error: "Quantity must be zero or more." };
   }
 
-  let stockTake;
   let user;
   try {
-    ({ stockTake, user } = await loadEditableStockTake(stockTakeId));
+    ({ user } = await loadEditableStockTake(stockTakeId));
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Not allowed." };
   }
 
-  const [item, outletStock] = await Promise.all([
-    prisma.inventoryItem.findUnique({ where: { id: itemId } }),
-    prisma.outletStock.findUnique({
-      where: { outletId_itemId: { outletId: stockTake.outletId, itemId } },
-    }),
-  ]);
+  const canEditPrices = isSuperAdmin(user);
+  const priceRaw = formData.get("unitPrice");
+  const unitPrice =
+    canEditPrices && priceRaw !== null && priceRaw !== ""
+      ? Number(priceRaw)
+      : null;
 
-  if (!item) return { error: "That product no longer exists." };
+  try {
+    const saved = await recordStockCount({
+      user,
+      stockTakeId,
+      itemId,
+      request: { method: "MANUAL", quantity },
+      unitPrice,
+      canEditPrice: canEditPrices,
+    });
+    revalidatePath(`/app/stock-takes/${stockTakeId}`);
+    const item = await prisma.inventoryItem.findUnique({
+      where: { id: itemId },
+      select: { name: true },
+    });
+    return {
+      ...OK,
+      message: `${item?.name ?? "Product"} added · ${saved.countedQty}`,
+    };
+  } catch (error) {
+    return {
+      error: error instanceof StockCountError ? error.message : "Could not add that product.",
+    };
+  }
+}
 
-  const previousQty = outletStock?.quantity ?? 0;
-  const previousPrice = outletStock?.unitPrice || item.referencePrice;
+/** Saves a direct, pack, liquid, bag or manual count. The server calculates the total. */
+export async function saveMeasurementAction(
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const stockTakeId = String(formData.get("stockTakeId") ?? "");
+  const itemId = String(formData.get("itemId") ?? "");
+
+  let user;
+  try {
+    ({ user } = await loadEditableStockTake(stockTakeId));
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Not allowed." };
+  }
+
+  const parsed = parseCountRequest({
+    method: formData.get("method"),
+    quantity: formData.get("quantity"),
+    fullCount: formData.get("fullCount"),
+    size: formData.get("size"),
+    sizeUnit: formData.get("sizeUnit"),
+    looseQty: formData.get("looseQty"),
+    openedJson: formData.get("openedJson"),
+    weightJson: formData.get("weightJson"),
+  });
+  if (!parsed.ok) return { error: parsed.error };
 
   const canEditPrices = isSuperAdmin(user);
   const priceRaw = formData.get("unitPrice");
-  const price =
-    canEditPrices && priceRaw !== null && priceRaw !== ""
+  const unitPrice =
+    canEditPrices && priceRaw !== null && String(priceRaw) !== ""
       ? Number(priceRaw)
-      : previousPrice;
+      : null;
 
-  if (!Number.isFinite(price) || price < 0) {
-    return { error: "Price must be zero or more." };
-  }
-
-  await prisma.stockTakeLine.upsert({
-    where: { stockTakeId_itemId: { stockTakeId, itemId } },
-    create: {
+  try {
+    const saved = await recordStockCount({
+      user,
       stockTakeId,
       itemId,
-      countedQty: Math.round(quantity * 100) / 100,
-      previousQty,
-      unitPrice: Math.round(price * 100) / 100,
-      previousPrice,
-      source: LINE_SOURCE.MANUAL,
-    },
-    update: {
-      countedQty: Math.round(quantity * 100) / 100,
-      unitPrice: Math.round(price * 100) / 100,
-      source: LINE_SOURCE.MANUAL,
-    },
-  });
-
-  revalidatePath(`/app/stock-takes/${stockTakeId}`);
-  return { ...OK, message: `${item.name} added` };
+      request: parsed.request,
+      unitPrice,
+      canEditPrice: canEditPrices,
+    });
+    revalidatePath(`/app/stock-takes/${stockTakeId}`);
+    return { ...OK, message: `Saved ${saved.countedQty}` };
+  } catch (error) {
+    return {
+      error:
+        error instanceof StockCountError
+          ? error.message
+          : "Could not save that count.",
+    };
+  }
 }
 
 /** Maps a detection the matcher could not resolve onto a catalogue item. */

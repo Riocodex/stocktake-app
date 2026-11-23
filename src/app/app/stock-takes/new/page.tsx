@@ -5,7 +5,6 @@ import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { getOutlets } from "@/lib/queries";
 import { isAiConfigured } from "@/lib/ai";
 import { Card } from "@/components/ui";
-import { EyeMark } from "@/components/brand/marks";
 import { NewStockTakeForm } from "./new-stock-take-form";
 
 export const metadata: Metadata = { title: "New stock take" };
@@ -57,13 +56,12 @@ export default async function NewStockTakePage() {
         </Card>
 
         <div className="space-y-4 lg:col-span-2">
-          <Card className="bg-ink text-cream">
-            <EyeMark className="w-10 text-sage animate-blink" />
-            <p className="eyebrow mt-4 text-sage">How it works</p>
-            <ol className="mt-4 space-y-4">
+          <Card className="border-ink bg-ink text-cream">
+            <p className="eyebrow text-sage-300">How it works</p>
+            <ol className="mt-5 space-y-4">
               {STEPS.map((step, index) => (
                 <li key={step.title} className="flex gap-3">
-                  <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-clay text-xs font-bold text-white">
+                  <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-white/10 text-xs font-semibold text-white tabular-nums ring-1 ring-white/15">
                     {index + 1}
                   </span>
                   <div>

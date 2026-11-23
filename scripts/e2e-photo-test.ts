@@ -16,7 +16,7 @@ import { prisma } from "../src/lib/db";
 import { nextStockTakeReference } from "../src/lib/stock";
 
 const BASE = process.argv[2] ?? "http://localhost:3111";
-const IMAGE = process.argv[3] ?? "public/brand/tribe-eye.png";
+const IMAGE = process.argv[3] ?? "scripts/fixtures/sample-photo.png";
 
 async function main() {
   const user = await prisma.user.findFirst({

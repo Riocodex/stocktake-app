@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Badge, Button, Card } from "@/components/ui";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatQty, formatSigned } from "@/lib/format";
 import {
   addLineAction,
   resolveDetectionAction,
@@ -275,16 +275,31 @@ export function DetectionResolver({
 
 /* --------------- Submit --------------- */
 
+export type VarianceRow = {
+  id: string;
+  name: string;
+  unit: string;
+  expected: number;
+  counted: number;
+  difference: number;
+  valueDifference: number;
+  methodLabel: string;
+  qualityLabel: string;
+  significant: boolean;
+};
+
 export function SubmitPanel({
   stockTakeId,
   lineCount,
   totalValue,
   note,
+  variances,
 }: {
   stockTakeId: string;
   lineCount: number;
   totalValue: number;
   note: string | null;
+  variances: VarianceRow[];
 }) {
   const router = useRouter();
   const [value, setValue] = useState(note ?? "");
@@ -318,6 +333,43 @@ export function SubmitPanel({
       <p className="mt-1 text-sm text-cream/70">
         Counted value {formatMoney(totalValue)}
       </p>
+
+      {variances.length > 0 ? (
+        <div className="mt-5 space-y-2">
+          <p className="text-[11px] font-semibold tracking-wide text-cream/60 uppercase">
+            Variance review
+          </p>
+          <ul className="max-h-64 space-y-2 overflow-y-auto">
+            {variances.map((row) => (
+              <li
+                key={row.id}
+                className={
+                  row.significant
+                    ? "rounded-xl bg-amber-200/15 px-3 py-2"
+                    : "rounded-xl bg-cream/5 px-3 py-2"
+                }
+              >
+                <p className="text-sm font-semibold text-cream">{row.name}</p>
+                <p className="text-[11px] text-cream/70">
+                  On record {formatQty(row.expected)} {row.unit} ·{" "}
+                  {row.qualityLabel.toLowerCase()} {formatQty(row.counted)} {row.unit}
+                  {" · "}
+                  {formatSigned(row.difference)} {row.unit}
+                  {" · "}
+                  {formatMoney(row.valueDifference)}
+                  {" · "}
+                  {row.methodLabel}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[11px] leading-relaxed text-cream/60">
+            Highlighted rows differ from the quantity on record by more than a
+            quarter. Sales are not deducted yet, so a difference is a variance
+            to check — it is not recorded as wastage.
+          </p>
+        </div>
+      ) : null}
 
       <label htmlFor="submit-note" className="eyebrow mt-6 mb-2 block text-cream/50">
         Note

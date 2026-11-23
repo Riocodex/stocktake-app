@@ -172,7 +172,7 @@ export async function requireSuperAdmin(): Promise<SessionUser> {
   return user;
 }
 
-export function isSuperAdmin(user: SessionUser) {
+export function isSuperAdmin(user: Pick<SessionUser, "role"> | { role: string }) {
   return user.role === ROLES.SUPER_ADMIN;
 }
 
@@ -197,7 +197,10 @@ export function resolveOutletScope(
 }
 
 /** Throws if an outlet admin tries to act on an outlet that is not theirs. */
-export function assertOutletAccess(user: SessionUser, outletId: string) {
+export function assertOutletAccess(
+  user: Pick<SessionUser, "role" | "outletId"> | { role: string; outletId: string | null },
+  outletId: string,
+) {
   if (isSuperAdmin(user)) return;
   if (user.outletId !== outletId) {
     throw new Error("You do not have access to this outlet.");

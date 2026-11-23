@@ -170,7 +170,7 @@ export function OutletPicker({
           style={[styles.pick, value === outlet.id && styles.pickOn]}
         >
           <Text style={[styles.pickText, value === outlet.id && styles.pickTextOn]}>
-            {outlet.name.replace("TRiBE ", "")}
+            {outlet.name.replace("Juniper ", "")}
           </Text>
         </Pressable>
       ))}

@@ -6,8 +6,6 @@ import { prisma } from "@/lib/db";
 import { getGroupSummaryByOutlet } from "@/lib/queries";
 import { formatMoney, formatRelative } from "@/lib/format";
 import { Badge, Card, StatCard } from "@/components/ui";
-import { HamsaMark } from "@/components/brand/marks";
-
 export const metadata: Metadata = { title: "Outlets" };
 
 export default async function OutletsPage() {
@@ -77,11 +75,6 @@ export default async function OutletsPage() {
 
           return (
             <Card key={outlet.id} className="relative overflow-hidden">
-              <HamsaMark
-                className="pointer-events-none absolute -top-6 -right-6 w-28 text-sage/12"
-                aria-hidden
-              />
-
               <div className="relative">
                 <div className="flex items-start justify-between gap-3">
                   <div>

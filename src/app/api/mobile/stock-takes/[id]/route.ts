@@ -6,6 +6,14 @@ import {
   STOCK_TAKE_STATUS,
   categoryMatchesArea,
 } from "@/lib/constants";
+import {
+  COUNT_METHOD_LABELS,
+  QUALITY_LABELS,
+  preferredCountMethod,
+  parseOpenedJson,
+  parseWeightJson,
+  reviewVariance,
+} from "@/lib/stock-measure";
 
 export function OPTIONS() {
   return apiOptions();
@@ -69,16 +77,47 @@ export async function GET(
         items: category.items.map((item) => {
           const stock = stockByItem.get(item.id);
           const line = lineByItem.get(item.id);
+          const unitPrice = line?.unitPrice ?? stock?.unitPrice ?? item.referencePrice;
+          const onRecord = stock?.quantity ?? 0;
+          const variance =
+            line !== undefined
+              ? reviewVariance(onRecord, line.countedQty, unitPrice)
+              : null;
           return {
             id: item.id,
             name: item.brand ? `${item.brand} ${item.name}` : item.name,
             sku: item.sku,
             unit: item.unit,
-            onRecord: stock?.quantity ?? 0,
-            unitPrice: line?.unitPrice ?? stock?.unitPrice ?? item.referencePrice,
+            onRecord,
+            unitPrice,
             lineId: line?.id ?? null,
             countedQty: line?.countedQty ?? null,
             imageUrl: item.imageUrl,
+            countMethod: item.countMethod,
+            countMethodLabel: COUNT_METHOD_LABELS[preferredCountMethod(item.countMethod)],
+            savedMethod: line?.countMethod ?? null,
+            weighKind: item.weighKind,
+            defaultContainerCapacity: item.defaultContainerCapacity,
+            defaultContainerUnit: item.defaultContainerUnit,
+            defaultUnitsPerPack: item.defaultUnitsPerPack,
+            defaultBagWeight: item.defaultBagWeight,
+            defaultBagWeightUnit: item.defaultBagWeightUnit,
+            emptyBottleWeightG: item.emptyBottleWeightG,
+            fullBottleWeightG: item.fullBottleWeightG,
+            calibrationNotes: item.calibrationNotes,
+            defaultTareWeightG: item.defaultTareWeightG,
+            measureQuality: line?.measureQuality ?? null,
+            qualityLabel:
+              line?.measureQuality && line.measureQuality in QUALITY_LABELS
+                ? QUALITY_LABELS[line.measureQuality as keyof typeof QUALITY_LABELS]
+                : null,
+            fullCount: line?.fullCount ?? null,
+            measureSize: line?.measureSize ?? null,
+            measureSizeUnit: line?.measureSizeUnit ?? null,
+            looseQty: line?.looseQty ?? null,
+            opened: parseOpenedJson(line?.openedJson),
+            weight: parseWeightJson(line?.weightJson),
+            variance,
           };
         }),
       }));
@@ -90,20 +129,31 @@ export async function GET(
       0,
     );
 
-    const counted = stockTake.lines.map((line) => ({
-      id: line.itemId,
-      lineId: line.id,
-      name: line.item.brand
-        ? `${line.item.brand} ${line.item.name}`
-        : line.item.name,
-      sku: line.item.sku,
-      unit: line.item.unit,
-      category: line.item.category.name,
-      categoryId: line.item.category.id,
-      countedQty: line.countedQty,
-      unitPrice: line.unitPrice,
-      imageUrl: line.item.imageUrl,
-    }));
+    const counted = stockTake.lines.map((line) => {
+      const onRecord = stockByItem.get(line.itemId)?.quantity ?? line.previousQty;
+      const variance = reviewVariance(onRecord, line.countedQty, line.unitPrice);
+      return {
+        id: line.itemId,
+        lineId: line.id,
+        name: line.item.brand
+          ? `${line.item.brand} ${line.item.name}`
+          : line.item.name,
+        sku: line.item.sku,
+        unit: line.item.unit,
+        category: line.item.category.name,
+        categoryId: line.item.category.id,
+        countedQty: line.countedQty,
+        unitPrice: line.unitPrice,
+        imageUrl: line.item.imageUrl,
+        onRecord,
+        countMethod: line.countMethod ?? line.item.countMethod,
+        qualityLabel:
+          line.measureQuality && line.measureQuality in QUALITY_LABELS
+            ? QUALITY_LABELS[line.measureQuality as keyof typeof QUALITY_LABELS]
+            : null,
+        variance,
+      };
+    });
 
     const totalValue = counted.reduce(
       (sum, item) => sum + item.countedQty * item.unitPrice,

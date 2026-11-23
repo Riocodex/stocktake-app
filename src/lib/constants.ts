@@ -297,7 +297,7 @@ export const ORDER_APPROVAL_STATUS_LABELS: Record<OrderApprovalStatus, string> =
 /** Demo destinations for sample ordering cards (not verified suppliers). */
 export const DEMO_ORDERING_WHATSAPP_URL =
   "https://chat.whatsapp.com/F2YOng3M5M54afoHLR3Hyh";
-export const DEMO_ORDERING_WEBSITE_URL = "https://tribemalta.com/mt/shop";
+export const DEMO_ORDERING_WEBSITE_URL = "https://example.com/shop";
 
 /** Invoice document lifecycle (capture & review only — never updates stock). */
 export const INVOICE_STATUS = {

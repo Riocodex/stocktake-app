@@ -1,8 +1,8 @@
-// TRiBE Stock Take — data model
+// Larder — data model
 //
-// Note: SQLite (via Prisma) has no native enum support, so role/status style
-// fields are stored as strings. The allowed values live in src/lib/constants.ts
-// and are the single source of truth for the application layer.
+// Role/status style fields are stored as strings. The allowed values live in
+// src/lib/constants.ts and are the single source of truth for the app layer.
+// Postgres is required for Vercel (local SQLite files are not durable there).
 
 generator client {
   provider = "prisma-client"
@@ -11,10 +11,10 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
-/// A single TRiBE venue. Outlet admins are scoped to exactly one of these.
+/// A single venue. Outlet admins are scoped to exactly one of these.
 model Outlet {
   id        String   @id @default(cuid())
   name      String
@@ -90,9 +90,32 @@ model InventoryItem {
   name       String
   brand      String?
   categoryId String
-  /// Counting unit, e.g. bottle, kg, case, unit.
+  /// Counting unit, e.g. bottle, kg, case, unit. This stays the authoritative stock unit.
   unit       String @default("unit")
   packSize   String?
+  /// DIRECT | PACK | LIQUID | BULK | WEIGH. Existing items default to a plain quantity count.
+  countMethod               String @default("DIRECT")
+  /// LIQUID bottles or BULK ingredients when the preferred method is WEIGH.
+  weighKind                 String?
+  /// Default bottle or carton capacity for liquid counts.
+  defaultContainerCapacity  Float?
+  /// ml or L.
+  defaultContainerUnit      String?
+  /// Default number of stock units in one case, carton or bag.
+  defaultUnitsPerPack       Float?
+  /// Default full-bag weight for bulk estimates.
+  defaultBagWeight          Float?
+  /// g or kg.
+  defaultBagWeightUnit      String?
+  /// Empty bottle weight in grams. Entered by a super admin, never guessed.
+  emptyBottleWeightG        Float?
+  /// Full bottle weight in grams, with the same cap or pourer as the empty weight.
+  fullBottleWeightG         Float?
+  /// How the bottle was weighed, including cap or pourer.
+  calibrationNotes          String?
+  calibratedAt              DateTime?
+  /// Empty container weight in grams for a gross bulk reading.
+  defaultTareWeightG        Float?
   /// Group-wide reference cost price in EUR.
   referencePrice    Float  @default(0)
   /// Default target stock level, used when an outlet has no override.
@@ -186,6 +209,24 @@ model StockTakeLine {
   confidence Float?
   /// The raw label the vision model produced, kept for auditing.
   aiLabel    String?
+  /// DIRECT | PACK | LIQUID | BULK | WEIGH. Null on counts saved before measurement details existed.
+  countMethod      String?
+  /// COUNTED | ESTIMATED | MANUAL | WEIGHED. Null on historical lines.
+  measureQuality   String?
+  /// Full packs, bottles or bags.
+  fullCount        Float?
+  /// Units per pack, container capacity, or bag weight.
+  measureSize      Float?
+  measureSizeUnit  String?
+  /// Loose units after full packs. Pack counts only.
+  looseQty         Float?
+  /// JSON array of { percent, capacity?, capacityUnit? } for opened bottles or bags.
+  openedJson       String?
+  /// JSON snapshot of a scale count: raw weights, calibration used, and calculated amounts.
+  /// Null on older lines. Not rewritten when product calibration changes later.
+  weightJson       String?
+  measuredById     String?
+  measuredAt       DateTime?
   createdAt  DateTime @default(now())
 
   stockTake StockTake     @relation(fields: [stockTakeId], references: [id], onDelete: Cascade)

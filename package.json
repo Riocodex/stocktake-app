@@ -1,5 +1,5 @@
 {
-  "name": "tribe-stocktake",
+  "name": "larder",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -7,13 +7,15 @@
     "app": "npm --prefix mobile start",
     "app:ios": "npm --prefix mobile run ios",
     "app:android": "npm --prefix mobile run android",
+    "postinstall": "prisma generate",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "db:reset": "rm -f dev.db dev.db-journal && prisma db push && tsx prisma/seed.ts",
+    "db:reset": "prisma db push && tsx prisma/seed.ts",
     "setup": "prisma generate && prisma db push && tsx prisma/seed.ts",
+    "vercel-build": "prisma generate && next build",
     "test:units": "tsx scripts/test-units.ts",
     "test:recipes": "tsx scripts/test-recipes.ts",
     "test:costing": "tsx scripts/test-dish-costing.ts",
@@ -23,17 +25,20 @@
     "test:ordering": "tsx scripts/test-ordering.ts",
     "test:invoice-ai": "tsx scripts/test-invoice-ai.ts",
     "test:invoice-receiving": "tsx scripts/test-invoice-receiving.ts",
+    "test:smart-stock": "tsx scripts/test-smart-stock-take.ts",
+    "test:stock-weight": "tsx scripts/test-stock-weight.ts",
     "typecheck": "tsc --noEmit"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@prisma/adapter-better-sqlite3": "^7.10.0",
+    "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.10",
     "next": "^16.3.3",
+    "pg": "^8.23.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "server-only": "^0.0.1",
@@ -43,6 +48,7 @@
     "@tailwindcss/postcss": "^4.3.3",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^26.3.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.5",
     "dotenv": "^17.4.2",

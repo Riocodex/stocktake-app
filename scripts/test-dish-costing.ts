@@ -212,7 +212,7 @@ async function dbChecks() {
     }
   }
   assert.equal(new Set(costs).size, 1);
-  pass("Valletta/Balluta/Naxxar-style outlets share the same dish cost");
+  pass("Outlets share the same dish cost");
 
   await prisma.inventoryItem.update({
     where: { id: item.id },

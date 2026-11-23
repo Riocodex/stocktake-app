@@ -10,7 +10,9 @@ import {
 } from "@/lib/api";
 import { assertOutletAccess, isSuperAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { LINE_SOURCE, STOCK_TAKE_STATUS } from "@/lib/constants";
+import { STOCK_TAKE_STATUS } from "@/lib/constants";
+import { recordStockCount } from "@/lib/stock-count";
+import { parseCountRequest } from "@/lib/stock-measure";
 
 export function OPTIONS() {
   return apiOptions();
@@ -37,64 +39,50 @@ export async function POST(
 ) {
   try {
     const { id } = await context.params;
-    const { user, stockTake } = await loadDraft(id);
+    const { user } = await loadDraft(id);
     const body = await readJson<{
       itemId?: string;
       countedQty?: number;
       unitPrice?: number;
+      measurement?: unknown;
     }>(request);
 
     const itemId = String(body.itemId ?? "");
-    const quantity = Number(body.countedQty);
     if (!itemId) throw new ApiError(400, "Pick a product to count.");
-    if (!Number.isFinite(quantity) || quantity < 0) {
-      throw new ApiError(400, "Quantity must be zero or more.");
-    }
 
-    const [item, outletStock] = await Promise.all([
-      prisma.inventoryItem.findUnique({ where: { id: itemId } }),
-      prisma.outletStock.findUnique({
-        where: { outletId_itemId: { outletId: stockTake.outletId, itemId } },
-      }),
-    ]);
-    if (!item) throw new ApiError(400, "That product no longer exists.");
+    const parsed = body.measurement
+      ? parseCountRequest(body.measurement)
+      : parseCountRequest({
+          method: "DIRECT",
+          quantity: body.countedQty,
+        });
+    if (!parsed.ok) throw new ApiError(400, parsed.error);
 
-    const previousQty = outletStock?.quantity ?? 0;
-    const previousPrice = outletStock?.unitPrice || item.referencePrice;
     const requestedPrice = Number(body.unitPrice);
-    const price =
-      isSuperAdmin(user) && Number.isFinite(requestedPrice) && requestedPrice >= 0
-        ? requestedPrice
-        : previousPrice;
+    const saved = await recordStockCount({
+      user,
+      stockTakeId: id,
+      itemId,
+      request: parsed.request,
+      unitPrice: Number.isFinite(requestedPrice) ? requestedPrice : null,
+      canEditPrice: isSuperAdmin(user),
+    });
 
-    if (!isSuperAdmin(user) && Number.isFinite(price) === false) {
-      throw new ApiError(400, "Price must be zero or more.");
-    }
-
-    const line = await prisma.stockTakeLine.upsert({
-      where: { stockTakeId_itemId: { stockTakeId: id, itemId } },
-      create: {
-        stockTakeId: id,
-        itemId,
-        countedQty: Math.round(quantity * 100) / 100,
-        previousQty,
-        unitPrice: Math.round(price * 100) / 100,
-        previousPrice,
-        source: LINE_SOURCE.MANUAL,
-      },
-      update: {
-        countedQty: Math.round(quantity * 100) / 100,
-        unitPrice: Math.round(price * 100) / 100,
-        source: LINE_SOURCE.MANUAL,
-      },
+    const item = await prisma.inventoryItem.findUnique({
+      where: { id: itemId },
+      select: { name: true },
     });
 
     return apiJson({
-      lineId: line.id,
+      lineId: saved.lineId,
       itemId,
-      countedQty: line.countedQty,
-      unitPrice: line.unitPrice,
-      message: `${item.name} counted`,
+      countedQty: saved.countedQty,
+      unitPrice: saved.unitPrice,
+      countMethod: saved.method,
+      measureQuality: saved.quality,
+      estimated: saved.quality === "ESTIMATED",
+      calculatedFromWeight: saved.quality === "WEIGHED",
+      message: `${item?.name ?? "Product"} counted`,
     });
   } catch (error) {
     return handleApiError(error);

@@ -8,6 +8,7 @@ import {
 import type { CatalogueEntry, DetectedItem } from "@/lib/ai";
 import { matchDetectedItem, type MatchCandidate } from "@/lib/matching";
 import { createStockMovement } from "@/lib/stock-movements";
+import { assertStoredLine } from "@/lib/stock-measure";
 
 /**
  * Builds the prompt catalogue for an outlet: every active global item, joined
@@ -196,7 +197,7 @@ export async function submitStockTake(
 ) {
   const stockTake = await prisma.stockTake.findUnique({
     where: { id: stockTakeId },
-    include: { lines: true },
+    include: { lines: { include: { item: { select: { unit: true, name: true } } } } },
   });
 
   if (!stockTake) throw new Error("Stock take not found.");
@@ -205,6 +206,15 @@ export async function submitStockTake(
   }
   if (stockTake.lines.length === 0) {
     throw new Error("Add at least one counted line before submitting.");
+  }
+
+  for (const line of stockTake.lines) {
+    try {
+      assertStoredLine(line, line.item.unit);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Invalid count.";
+      throw new Error(`${line.item.name}: ${message}`);
+    }
   }
 
   const now = new Date();

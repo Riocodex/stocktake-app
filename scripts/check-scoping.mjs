@@ -56,7 +56,7 @@ async function main() {
     "--remote-allow-origins=*",
     "--disable-gpu",
     "--window-size=1280,900",
-    "--user-data-dir=/tmp/tribe-scope-profile",
+    "--user-data-dir=/tmp/larder-scope-profile",
     "about:blank",
   ]);
   chrome.stderr.on("data", () => {});

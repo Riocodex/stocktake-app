@@ -49,7 +49,7 @@ async function testMatching() {
     ["kinnie", "SOF-001"],
     ["san pellegrino sparkling water", "SOF-003"],
     ["house blend coffee beans", "COF-001"],
-    ["tribe tote bag", "MER-002"],
+    ["juniper tote bag", "MER-002"],
     ["a completely unknown artisanal thing", null],
   ];
 
@@ -97,7 +97,7 @@ async function testAccessControl() {
     },
   });
 
-  const bytes = await readFile("public/brand/tribe-eye.png");
+  const bytes = await readFile("scripts/fixtures/sample-photo.png");
   function body() {
     const form = new FormData();
     form.append(
