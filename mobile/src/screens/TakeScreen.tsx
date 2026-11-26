@@ -38,6 +38,7 @@ type Item = {
     openingQty?: number | null;
     deliveries?: number;
     salesConsumption?: number;
+    salesConsumptionReversal?: number;
     wastage?: number;
     transferIn?: number;
     transferOut?: number;
@@ -542,6 +543,8 @@ function ItemRow({
               {qty(item.breakdown.deliveries ?? 0)}
               {" · sales "}
               {qty(item.breakdown.salesConsumption ?? 0)}
+              {" · rev "}
+              {qty(item.breakdown.salesConsumptionReversal ?? 0)}
               {" · waste "}
               {qty(item.breakdown.wastage ?? 0)}
               {item.breakdown.historyComplete === false

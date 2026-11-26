@@ -64,6 +64,7 @@ export type MovementBreakdown = {
   transferOut: number;
   wastage: number;
   salesConsumption: number;
+  salesConsumptionReversal: number;
   manualAdjustments: number;
   stockTakeAdjustments: number;
   otherMovements: number;
@@ -302,6 +303,7 @@ export async function calculateExpectedStock(options: {
   let transferOut = 0;
   let wastage = 0;
   let salesConsumption = 0;
+  let salesConsumptionReversal = 0;
   let manualAdjustments = 0;
   let stockTakeAdjustments = 0;
   let otherMovements = 0;
@@ -323,6 +325,9 @@ export async function calculateExpectedStock(options: {
         break;
       case STOCK_MOVEMENT_TYPE.SALES_CONSUMPTION:
         salesConsumption += change;
+        break;
+      case STOCK_MOVEMENT_TYPE.SALES_CONSUMPTION_REVERSAL:
+        salesConsumptionReversal += change;
         break;
       case STOCK_MOVEMENT_TYPE.MANUAL_ADJUSTMENT:
         manualAdjustments += change;
@@ -352,6 +357,7 @@ export async function calculateExpectedStock(options: {
         transferOut +
         wastage +
         salesConsumption +
+        salesConsumptionReversal +
         manualAdjustments +
         stockTakeAdjustments +
         otherMovements,
@@ -444,6 +450,7 @@ export async function calculateExpectedStock(options: {
     transferOut: roundStockQty(transferOut),
     wastage: roundStockQty(wastage),
     salesConsumption: roundStockQty(salesConsumption),
+    salesConsumptionReversal: roundStockQty(salesConsumptionReversal),
     manualAdjustments: roundStockQty(manualAdjustments),
     stockTakeAdjustments: roundStockQty(stockTakeAdjustments),
     otherMovements: roundStockQty(otherMovements),

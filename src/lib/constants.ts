@@ -166,6 +166,7 @@ export const STOCK_MOVEMENT_TYPE = {
   TRANSFER_IN: "TRANSFER_IN",
   MANUAL_ADJUSTMENT: "MANUAL_ADJUSTMENT",
   SALES_CONSUMPTION: "SALES_CONSUMPTION",
+  SALES_CONSUMPTION_REVERSAL: "SALES_CONSUMPTION_REVERSAL",
 } as const;
 
 export type StockMovementType =
@@ -179,6 +180,7 @@ export const STOCK_MOVEMENT_TYPE_LABELS: Record<StockMovementType, string> = {
   TRANSFER_IN: "Transfer in",
   MANUAL_ADJUSTMENT: "Manual adjustment",
   SALES_CONSUMPTION: "Sales consumption",
+  SALES_CONSUMPTION_REVERSAL: "Sales consumption reversal",
 };
 
 export function isStockMovementType(value: string): value is StockMovementType {
@@ -196,9 +198,10 @@ export const STOCK_MOVEMENT_REFERENCE = {
   POS_TRANSACTION: "POS_TRANSACTION",
 } as const;
 
-/** POS ingestion providers. Engine is provider-agnostic; only SIMULATION is live in V1. */
+/** POS ingestion providers. CSV + SIMULATION are live; others reserved for connectors. */
 export const POS_SOURCE_PROVIDER = {
   SIMULATION: "SIMULATION",
+  CSV: "CSV",
   LIGHTSPEED: "LIGHTSPEED",
   SQUARE: "SQUARE",
   TOAST: "TOAST",
@@ -209,6 +212,7 @@ export type PosSourceProvider =
 
 export const POS_SOURCE_PROVIDER_LABELS: Record<PosSourceProvider, string> = {
   SIMULATION: "Simulation",
+  CSV: "CSV import",
   LIGHTSPEED: "Lightspeed",
   SQUARE: "Square",
   TOAST: "Toast",
@@ -220,11 +224,53 @@ export function isPosSourceProvider(value: string): value is PosSourceProvider {
   );
 }
 
+export const POS_TRANSACTION_TYPE = {
+  SALE: "SALE",
+  VOID: "VOID",
+  REFUND: "REFUND",
+} as const;
+
+export type PosTransactionType =
+  (typeof POS_TRANSACTION_TYPE)[keyof typeof POS_TRANSACTION_TYPE];
+
+export const POS_TRANSACTION_TYPE_LABELS: Record<PosTransactionType, string> = {
+  SALE: "Sale",
+  VOID: "Void",
+  REFUND: "Refund",
+};
+
+export function isPosTransactionType(value: string): value is PosTransactionType {
+  return Object.values(POS_TRANSACTION_TYPE).includes(
+    value as PosTransactionType,
+  );
+}
+
+export const POS_PREPARATION_STATUS = {
+  NOT_APPLICABLE: "NOT_APPLICABLE",
+  UNKNOWN: "UNKNOWN",
+  BEFORE_PREP: "BEFORE_PREP",
+  AFTER_PREP: "AFTER_PREP",
+} as const;
+
+export type PosPreparationStatus =
+  (typeof POS_PREPARATION_STATUS)[keyof typeof POS_PREPARATION_STATUS];
+
+export const POS_PREPARATION_STATUS_LABELS: Record<
+  PosPreparationStatus,
+  string
+> = {
+  NOT_APPLICABLE: "Not applicable",
+  UNKNOWN: "Unknown",
+  BEFORE_PREP: "Before preparation",
+  AFTER_PREP: "After preparation",
+};
+
 export const POS_TRANSACTION_STATUS = {
   PENDING: "PENDING",
   PROCESSED: "PROCESSED",
   NEEDS_REVIEW: "NEEDS_REVIEW",
   FAILED: "FAILED",
+  DISMISSED: "DISMISSED",
 } as const;
 
 export type PosTransactionStatus =
@@ -238,6 +284,7 @@ export const POS_TRANSACTION_STATUS_LABELS: Record<
   PROCESSED: "Processed",
   NEEDS_REVIEW: "Needs review",
   FAILED: "Failed",
+  DISMISSED: "Dismissed",
 };
 
 export function isPosTransactionStatus(
@@ -247,6 +294,77 @@ export function isPosTransactionStatus(
     value as PosTransactionStatus,
   );
 }
+
+export const POS_IMPORT_STATUS = {
+  DRAFT: "DRAFT",
+  READY: "READY",
+  PROCESSING: "PROCESSING",
+  COMPLETED: "COMPLETED",
+  COMPLETED_WITH_ISSUES: "COMPLETED_WITH_ISSUES",
+  FAILED: "FAILED",
+} as const;
+
+export type PosImportStatus =
+  (typeof POS_IMPORT_STATUS)[keyof typeof POS_IMPORT_STATUS];
+
+export const POS_IMPORT_STATUS_LABELS: Record<PosImportStatus, string> = {
+  DRAFT: "Draft",
+  READY: "Ready",
+  PROCESSING: "Processing",
+  COMPLETED: "Completed",
+  COMPLETED_WITH_ISSUES: "Completed with issues",
+  FAILED: "Failed",
+};
+
+export const POS_REVIEW_CODE = {
+  UNMAPPED_PRODUCT: "UNMAPPED_PRODUCT",
+  MISSING_RECIPE: "MISSING_RECIPE",
+  INVALID_QUANTITY: "INVALID_QUANTITY",
+  INCOMPATIBLE_UNITS: "INCOMPATIBLE_UNITS",
+  INSUFFICIENT_STOCK: "INSUFFICIENT_STOCK",
+  MISSING_ORIGINAL: "MISSING_ORIGINAL",
+  UNKNOWN_PREP: "UNKNOWN_PREP",
+  UNSUPPORTED_TYPE: "UNSUPPORTED_TYPE",
+  CONFLICTING_ID: "CONFLICTING_ID",
+  INVALID_TIMESTAMP: "INVALID_TIMESTAMP",
+  LATE_TRANSACTION: "LATE_TRANSACTION",
+  OTHER: "OTHER",
+} as const;
+
+export type PosReviewCode =
+  (typeof POS_REVIEW_CODE)[keyof typeof POS_REVIEW_CODE];
+
+export const POS_REVIEW_CODE_LABELS: Record<PosReviewCode, string> = {
+  UNMAPPED_PRODUCT: "Unmapped POS product",
+  MISSING_RECIPE: "Missing recipe",
+  INVALID_QUANTITY: "Invalid quantity",
+  INCOMPATIBLE_UNITS: "Incompatible units",
+  INSUFFICIENT_STOCK: "Insufficient recorded stock",
+  MISSING_ORIGINAL: "Missing original transaction",
+  UNKNOWN_PREP: "Unknown preparation status",
+  UNSUPPORTED_TYPE: "Unsupported transaction type",
+  CONFLICTING_ID: "Conflicting transaction identifier",
+  INVALID_TIMESTAMP: "Invalid timestamp",
+  LATE_TRANSACTION: "Late-arriving transaction",
+  OTHER: "Other",
+};
+
+export const POS_REVIEW_RESOLUTION = {
+  MAPPED: "MAPPED",
+  RETRIED: "RETRIED",
+  LINKED: "LINKED",
+  CONFIRMED_TREATMENT: "CONFIRMED_TREATMENT",
+  CORRECTED: "CORRECTED",
+  DISMISSED: "DISMISSED",
+} as const;
+
+export type PosReviewResolution =
+  (typeof POS_REVIEW_RESOLUTION)[keyof typeof POS_REVIEW_RESOLUTION];
+
+/** Max CSV upload size (5 MB). */
+export const POS_CSV_MAX_BYTES = 5 * 1024 * 1024;
+/** Max data rows per import (excluding header). */
+export const POS_CSV_MAX_ROWS = 5000;
 
 /** How a POS product maps into Larder. */
 export const POS_MAPPING_TARGET = {

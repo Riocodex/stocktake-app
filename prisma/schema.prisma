@@ -41,6 +41,7 @@ model Outlet {
   invoices Invoice[]
   posTransactions PosTransaction[]
   posProductMappings PosProductMapping[]
+  posImportBatches PosImportBatch[]
 
   @@map("outlets")
 }
@@ -148,6 +149,7 @@ model InventoryItem {
   invoiceLines InvoiceLine[]
   posMappings  PosProductMapping[]
   posConsumptions PosConsumption[]
+  posConsumptionReversals PosConsumptionReversal[]
 
   @@index([categoryId])
   @@index([name])
@@ -592,35 +594,98 @@ model StockMovement {
   @@map("stock_movements")
 }
 
-/// Sale ingested from a POS provider (SIMULATION first; Lightspeed/Square/Toast later).
+/// CSV / connector import batch (preview first; confirm to process).
+model PosImportBatch {
+  id               String    @id @default(cuid())
+  outletId         String
+  /// CSV | LIGHTSPEED | SQUARE | TOAST | …
+  sourceProvider   String
+  /// DRAFT | READY | PROCESSING | COMPLETED | COMPLETED_WITH_ISSUES | FAILED
+  status           String    @default("DRAFT")
+  originalFilename String
+  /// SHA-256 of file bytes for overlap detection (not sole duplicate key).
+  fileFingerprint  String
+  /// JSON column mapping used for this import.
+  columnMapJson    String
+  /// JSON array of parsed row previews (truncated for large files).
+  previewJson      String?
+  rowCount         Int       @default(0)
+  transactionCount Int       @default(0)
+  processedCount   Int       @default(0)
+  duplicateCount   Int       @default(0)
+  reviewCount      Int       @default(0)
+  failedCount      Int       @default(0)
+  errorSummary     String?
+  uploadedById     String?
+  createdAt        DateTime  @default(now())
+  processedAt      DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  outlet       Outlet           @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  transactions PosTransaction[]
+
+  @@index([outletId, createdAt])
+  @@index([status, createdAt])
+  @@index([fileFingerprint])
+  @@map("pos_import_batches")
+}
+
+/// Sale / void / refund ingested from a POS provider or CSV import.
 model PosTransaction {
   id             String    @id @default(cuid())
   /// Provider-side transaction identifier. Unique per provider + outlet.
   externalId     String
-  /// SIMULATION | LIGHTSPEED | SQUARE | TOAST | …
+  /// SIMULATION | CSV | LIGHTSPEED | SQUARE | TOAST | …
   sourceProvider String
   outletId       String
-  /// PENDING | PROCESSED | NEEDS_REVIEW | FAILED
+  /// SALE | VOID | REFUND
+  transactionType String   @default("SALE")
+  /// PENDING | PROCESSED | NEEDS_REVIEW | FAILED | DISMISSED
   status         String    @default("PENDING")
   /// When the sale occurred at the POS.
   transactionAt  DateTime
   processedAt    DateTime?
   /// Why processing failed or needs review (unmapped, insufficient stock, …).
   reviewReason   String?
+  /// UNMAPPED_PRODUCT | MISSING_RECIPE | INSUFFICIENT_STOCK | UNKNOWN_PREP | …
+  reviewCode     String?
+  /// MAPPED | RETRIED | LINKED | CONFIRMED_TREATMENT | DISMISSED | …
+  reviewResolution String?
+  resolutionNote String?
+  resolvedAt     DateTime?
+  resolvedById   String?
+  /// NOT_APPLICABLE | UNKNOWN | BEFORE_PREP | AFTER_PREP
+  preparationStatus String @default("NOT_APPLICABLE")
   /// Optional note for simulation / audit.
   note           String?
+  /// Original imported payload snapshot (JSON), preserved under corrections.
+  rawPayloadJson String?
+  /// Content fingerprint for conflict detection on re-import.
+  contentHash    String?
+  importBatchId  String?
+  /// VOID/REFUND → original SALE id (internal).
+  originalTransactionId String?
+  /// External original reference from import.
+  originalExternalId String?
   createdById    String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
   outlet       Outlet               @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  importBatch  PosImportBatch?      @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  originalTransaction PosTransaction?  @relation("PosTxnReversal", fields: [originalTransactionId], references: [id], onDelete: SetNull)
+  reversals           PosTransaction[] @relation("PosTxnReversal")
   lines        PosTransactionLine[]
   consumptions PosConsumption[]
+  consumptionReversals PosConsumptionReversal[]
 
   @@unique([sourceProvider, outletId, externalId])
   @@index([outletId, transactionAt])
   @@index([status, createdAt])
   @@index([sourceProvider, createdAt])
+  @@index([transactionType, createdAt])
+  @@index([importBatchId])
+  @@index([originalTransactionId])
   @@map("pos_transactions")
 }
 
@@ -629,9 +694,15 @@ model PosTransactionLine {
   id                String  @id @default(cuid())
   transactionId     String
   externalProductId String
+  /// Provider line id when present.
+  externalLineId    String?
   /// POS display name at ingest time.
   productName       String?
   quantitySold      Float
+  /// SALE | VOID | REFUND at line level when provided.
+  lineType          String?
+  unitSellingPrice  Float?
+  currency          String?
   /// DISH | ITEM | UNMAPPED — resolved at processing time.
   mappedType        String?
   dishId            String?
@@ -692,10 +763,39 @@ model PosConsumption {
 
   transaction PosTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
   item        InventoryItem  @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  reversals   PosConsumptionReversal[]
 
   @@unique([transactionId, itemId])
   @@index([itemId])
   @@map("pos_consumptions")
+}
+
+/// Verified restoration of previously consumed ingredients (void before prep, physical return).
+model PosConsumptionReversal {
+  id                    String   @id @default(cuid())
+  /// VOID/REFUND transaction that authorized this reversal.
+  reversingTransactionId String
+  originalConsumptionId String
+  itemId                String
+  /// Positive stock-unit quantity restored (must not exceed remaining reversible qty).
+  quantityRestored      Float
+  unit                  String
+  quantityBefore        Float
+  quantityAfter         Float
+  /// Snapshot copied from original consumption at reversal time.
+  recipeSnapshotJson    String
+  reason                String
+  performedById         String?
+  createdAt             DateTime @default(now())
+
+  reversingTransaction PosTransaction @relation(fields: [reversingTransactionId], references: [id], onDelete: Cascade)
+  originalConsumption  PosConsumption @relation(fields: [originalConsumptionId], references: [id], onDelete: Restrict)
+  item                 InventoryItem  @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([reversingTransactionId])
+  @@index([originalConsumptionId])
+  @@index([itemId])
+  @@map("pos_consumption_reversals")
 }
 
 model ActivityLog {

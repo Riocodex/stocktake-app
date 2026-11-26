@@ -922,11 +922,14 @@ export async function processPosTransaction(
   }
   const sourceProvider = sourceRaw as PosSourceProvider;
 
-  // Future providers are reserved in the schema but not processed in V1.
-  if (sourceProvider !== POS_SOURCE_PROVIDER.SIMULATION) {
+  // Live connectors reserved; SIMULATION + CSV imports are supported.
+  if (
+    sourceProvider !== POS_SOURCE_PROVIDER.SIMULATION &&
+    sourceProvider !== POS_SOURCE_PROVIDER.CSV
+  ) {
     return {
       ok: false,
-      error: `${sourceProvider} integration is not enabled in V1. Only SIMULATION sales are processed.`,
+      error: `${sourceProvider} live integration is not enabled. Use SIMULATION or CSV import.`,
       status: POS_TRANSACTION_STATUS.FAILED,
     };
   }
@@ -1503,6 +1506,11 @@ export async function listPosTransactions(
   filters: {
     outletId?: string | null;
     status?: string | null;
+    sourceProvider?: string | null;
+    transactionType?: string | null;
+    importBatchId?: string | null;
+    /** When true, only SIMULATION; when false, exclude SIMULATION. */
+    simulationOnly?: boolean | null;
     take?: number;
   } = {},
 ) {
@@ -1525,6 +1533,20 @@ export async function listPosTransactions(
     where: {
       ...(scope ? { outletId: scope } : {}),
       ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.sourceProvider
+        ? { sourceProvider: filters.sourceProvider }
+        : {}),
+      ...(filters.transactionType
+        ? { transactionType: filters.transactionType }
+        : {}),
+      ...(filters.importBatchId
+        ? { importBatchId: filters.importBatchId }
+        : {}),
+      ...(filters.simulationOnly === true
+        ? { sourceProvider: POS_SOURCE_PROVIDER.SIMULATION }
+        : filters.simulationOnly === false
+          ? { sourceProvider: { not: POS_SOURCE_PROVIDER.SIMULATION } }
+          : {}),
     },
     include: {
       outlet: { select: { id: true, name: true, isDemo: true } },
@@ -1549,12 +1571,40 @@ export async function getPosTransaction(
     where: { id: transactionId },
     include: {
       outlet: { select: { id: true, name: true, isDemo: true } },
+      importBatch: {
+        select: {
+          id: true,
+          originalFilename: true,
+          status: true,
+          sourceProvider: true,
+        },
+      },
+      originalTransaction: {
+        select: { id: true, externalId: true, status: true },
+      },
+      reversals: {
+        select: {
+          id: true,
+          externalId: true,
+          transactionType: true,
+          status: true,
+        },
+      },
       lines: true,
       consumptions: {
         include: {
           item: { select: { id: true, name: true, sku: true, unit: true } },
+          reversals: true,
         },
         orderBy: { item: { name: "asc" } },
+      },
+      consumptionReversals: {
+        include: {
+          item: { select: { id: true, name: true, sku: true, unit: true } },
+          originalConsumption: {
+            select: { id: true, transactionId: true, quantityChange: true },
+          },
+        },
       },
     },
   });

@@ -28,6 +28,7 @@
     "test:smart-stock": "tsx scripts/test-smart-stock-take.ts",
     "test:stock-weight": "tsx scripts/test-stock-weight.ts",
     "test:pos-sales": "tsx scripts/test-pos-sales.ts",
+    "test:pos-imports": "tsx scripts/test-pos-imports.ts",
     "test:stock-reconciliation": "tsx scripts/test-stock-reconciliation.ts",
     "typecheck": "tsc --noEmit"
   },

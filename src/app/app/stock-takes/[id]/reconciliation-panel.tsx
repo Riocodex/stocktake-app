@@ -124,6 +124,10 @@ function BreakdownBody({
       value: `${formatQty(b.salesConsumption)} ${row.unit}`,
     },
     {
+      label: "POS consumption reversals",
+      value: `${(b.salesConsumptionReversal ?? 0) >= 0 ? "+" : ""}${formatQty(b.salesConsumptionReversal ?? 0)} ${row.unit}`,
+    },
+    {
       label: "Wastage",
       value: `${formatQty(b.wastage)} ${row.unit}`,
     },
