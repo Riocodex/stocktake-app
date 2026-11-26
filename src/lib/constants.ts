@@ -165,6 +165,7 @@ export const STOCK_MOVEMENT_TYPE = {
   TRANSFER_OUT: "TRANSFER_OUT",
   TRANSFER_IN: "TRANSFER_IN",
   MANUAL_ADJUSTMENT: "MANUAL_ADJUSTMENT",
+  SALES_CONSUMPTION: "SALES_CONSUMPTION",
 } as const;
 
 export type StockMovementType =
@@ -177,6 +178,7 @@ export const STOCK_MOVEMENT_TYPE_LABELS: Record<StockMovementType, string> = {
   TRANSFER_OUT: "Transfer out",
   TRANSFER_IN: "Transfer in",
   MANUAL_ADJUSTMENT: "Manual adjustment",
+  SALES_CONSUMPTION: "Sales consumption",
 };
 
 export function isStockMovementType(value: string): value is StockMovementType {
@@ -191,7 +193,86 @@ export const STOCK_MOVEMENT_REFERENCE = {
   WASTAGE: "WASTAGE",
   TRANSFER: "TRANSFER",
   TRANSFER_LINE: "TRANSFER_LINE",
+  POS_TRANSACTION: "POS_TRANSACTION",
 } as const;
+
+/** POS ingestion providers. Engine is provider-agnostic; only SIMULATION is live in V1. */
+export const POS_SOURCE_PROVIDER = {
+  SIMULATION: "SIMULATION",
+  LIGHTSPEED: "LIGHTSPEED",
+  SQUARE: "SQUARE",
+  TOAST: "TOAST",
+} as const;
+
+export type PosSourceProvider =
+  (typeof POS_SOURCE_PROVIDER)[keyof typeof POS_SOURCE_PROVIDER];
+
+export const POS_SOURCE_PROVIDER_LABELS: Record<PosSourceProvider, string> = {
+  SIMULATION: "Simulation",
+  LIGHTSPEED: "Lightspeed",
+  SQUARE: "Square",
+  TOAST: "Toast",
+};
+
+export function isPosSourceProvider(value: string): value is PosSourceProvider {
+  return Object.values(POS_SOURCE_PROVIDER).includes(
+    value as PosSourceProvider,
+  );
+}
+
+export const POS_TRANSACTION_STATUS = {
+  PENDING: "PENDING",
+  PROCESSED: "PROCESSED",
+  NEEDS_REVIEW: "NEEDS_REVIEW",
+  FAILED: "FAILED",
+} as const;
+
+export type PosTransactionStatus =
+  (typeof POS_TRANSACTION_STATUS)[keyof typeof POS_TRANSACTION_STATUS];
+
+export const POS_TRANSACTION_STATUS_LABELS: Record<
+  PosTransactionStatus,
+  string
+> = {
+  PENDING: "Pending",
+  PROCESSED: "Processed",
+  NEEDS_REVIEW: "Needs review",
+  FAILED: "Failed",
+};
+
+export function isPosTransactionStatus(
+  value: string,
+): value is PosTransactionStatus {
+  return Object.values(POS_TRANSACTION_STATUS).includes(
+    value as PosTransactionStatus,
+  );
+}
+
+/** How a POS product maps into Larder. */
+export const POS_MAPPING_TARGET = {
+  DISH: "DISH",
+  ITEM: "ITEM",
+} as const;
+
+export type PosMappingTarget =
+  (typeof POS_MAPPING_TARGET)[keyof typeof POS_MAPPING_TARGET];
+
+export const POS_MAPPING_TARGET_LABELS: Record<PosMappingTarget, string> = {
+  DISH: "Dish (recipe)",
+  ITEM: "Inventory item",
+};
+
+export const POS_LINE_MAPPED_TYPE = {
+  DISH: "DISH",
+  ITEM: "ITEM",
+  UNMAPPED: "UNMAPPED",
+} as const;
+
+export type PosLineMappedType =
+  (typeof POS_LINE_MAPPED_TYPE)[keyof typeof POS_LINE_MAPPED_TYPE];
+
+/** Well-known slug for the isolated POS demo outlet. */
+export const POS_DEMO_OUTLET_SLUG = "pos-demo";
 
 /** Menu sections for prepared Dishes (separate from inventory Category). */
 export const DISH_CATEGORIES = [
@@ -365,3 +446,87 @@ export const INVOICE_RECEIVING_STATUS_LABELS: Record<
 
 /** Qty comparison tolerance in stock units when tracking remaining. */
 export const INVOICE_RECEIVE_QTY_TOLERANCE = 0.001;
+
+/** Stock take reconciliation status for theoretical vs physical counts. */
+export const RECONCILIATION_STATUS = {
+  MATCHED: "MATCHED",
+  SHORTAGE: "SHORTAGE",
+  SURPLUS: "SURPLUS",
+  NOT_COUNTED: "NOT_COUNTED",
+  UNRESOLVED: "UNRESOLVED",
+} as const;
+
+export type ReconciliationStatus =
+  (typeof RECONCILIATION_STATUS)[keyof typeof RECONCILIATION_STATUS];
+
+export const RECONCILIATION_STATUS_LABELS: Record<
+  ReconciliationStatus,
+  string
+> = {
+  MATCHED: "Matched",
+  SHORTAGE: "Shortage",
+  SURPLUS: "Surplus",
+  NOT_COUNTED: "Not counted",
+  UNRESOLVED: "Requires review",
+};
+
+export function isReconciliationStatus(
+  value: string,
+): value is ReconciliationStatus {
+  return Object.values(RECONCILIATION_STATUS).includes(
+    value as ReconciliationStatus,
+  );
+}
+
+/** Manual explanations for unexplained stock discrepancies. */
+export const RECONCILIATION_REASONS = {
+  OVERPOURING: "OVERPOURING",
+  INCORRECT_RECIPE: "INCORRECT_RECIPE",
+  UNRECORDED_WASTAGE: "UNRECORDED_WASTAGE",
+  INCORRECT_DELIVERY: "INCORRECT_DELIVERY",
+  COUNTING_ERROR: "COUNTING_ERROR",
+  UNRECORDED_TRANSFER: "UNRECORDED_TRANSFER",
+  UNRECORDED_CONSUMPTION: "UNRECORDED_CONSUMPTION",
+  POS_MAPPING_ISSUE: "POS_MAPPING_ISSUE",
+  UNKNOWN: "UNKNOWN",
+  OTHER: "OTHER",
+} as const;
+
+export type ReconciliationReason =
+  (typeof RECONCILIATION_REASONS)[keyof typeof RECONCILIATION_REASONS];
+
+export const RECONCILIATION_REASON_LABELS: Record<
+  ReconciliationReason,
+  string
+> = {
+  OVERPOURING: "Overpouring",
+  INCORRECT_RECIPE: "Incorrect recipe",
+  UNRECORDED_WASTAGE: "Unrecorded wastage",
+  INCORRECT_DELIVERY: "Incorrect delivery quantity",
+  COUNTING_ERROR: "Counting error",
+  UNRECORDED_TRANSFER: "Unrecorded transfer",
+  UNRECORDED_CONSUMPTION: "Unrecorded consumption",
+  POS_MAPPING_ISSUE: "POS mapping issue",
+  UNKNOWN: "Unknown",
+  OTHER: "Other",
+};
+
+export function isReconciliationReason(
+  value: string,
+): value is ReconciliationReason {
+  return Object.values(RECONCILIATION_REASONS).includes(
+    value as ReconciliationReason,
+  );
+}
+
+export const OPENING_SOURCE = {
+  PREVIOUS_STOCK_TAKE: "PREVIOUS_STOCK_TAKE",
+  RECORDED_BASELINE: "RECORDED_BASELINE",
+  UNAVAILABLE: "UNAVAILABLE",
+} as const;
+
+export type OpeningSource =
+  (typeof OPENING_SOURCE)[keyof typeof OPENING_SOURCE];
+
+/** Qty match tolerance for reconciliation MATCHED classification. */
+export const RECONCILIATION_QTY_TOLERANCE = 0.005;

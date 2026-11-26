@@ -39,12 +39,22 @@ export default async function InventoryPage({
   const lowOnly = params.filter === "low";
   const outOnly = params.filter === "out";
 
+  const scopedOutlet = scope.outletId
+    ? await prisma.outlet.findUnique({
+        where: { id: scope.outletId },
+        select: { isDemo: true },
+      })
+    : null;
+  const catalogueIsDemo = scopedOutlet?.isDemo === true;
+
   const [outlets, categories, items] = await Promise.all([
     superAdmin ? getOutlets() : Promise.resolve([]),
     prisma.category.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.inventoryItem.findMany({
       where: {
         isActive: true,
+        // Demo SKUs only when viewing the isolated POS demo outlet.
+        isDemo: catalogueIsDemo,
         ...(categoryFilter ? { categoryId: categoryFilter } : {}),
         ...(search
           ? {

@@ -23,9 +23,9 @@ function createClient() {
 
 // Bump this after schema fields/models are added so a hot-reloaded process does
 // not keep serving a PrismaClient that was built against the old shape.
-const CLIENT_GENERATION = "postgres-pg-v1";
+const CLIENT_GENERATION = "postgres-pg-recon-v1";
 
-function clientHasPurchasingModels(
+function clientHasRequiredModels(
   client: ReturnType<typeof createClient> | undefined,
 ): client is ReturnType<typeof createClient> {
   // Webpack HMR can keep a PrismaClient whose generation string matches but
@@ -36,9 +36,13 @@ function clientHasPurchasingModels(
   const invoice = (
     client as { invoice?: { findFirst?: unknown } } | undefined
   )?.invoice;
+  const posTransaction = (
+    client as { posTransaction?: { findFirst?: unknown } } | undefined
+  )?.posTransaction;
   return (
     typeof supplier?.findFirst === "function" &&
-    typeof invoice?.findFirst === "function"
+    typeof invoice?.findFirst === "function" &&
+    typeof posTransaction?.findFirst === "function"
   );
 }
 
@@ -50,7 +54,7 @@ const globalForPrisma = globalThis as unknown as {
 
 if (
   globalForPrisma.prismaGeneration !== CLIENT_GENERATION ||
-  !clientHasPurchasingModels(globalForPrisma.prisma)
+  !clientHasRequiredModels(globalForPrisma.prisma)
 ) {
   globalForPrisma.prisma = undefined;
   globalForPrisma.prismaGeneration = CLIENT_GENERATION;

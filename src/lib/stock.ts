@@ -17,8 +17,16 @@ import { assertStoredLine } from "@/lib/stock-measure";
 export async function getCatalogueForOutlet(
   outletId: string,
 ): Promise<CatalogueEntry[]> {
+  const outlet = await prisma.outlet.findUnique({
+    where: { id: outletId },
+    select: { isDemo: true },
+  });
   const items = await prisma.inventoryItem.findMany({
-    where: { isActive: true },
+    where: {
+      isActive: true,
+      // Demo outlets only see fictional demo SKUs; real venues never do.
+      isDemo: outlet?.isDemo === true,
+    },
     include: {
       outletStock: { where: { outletId }, take: 1 },
     },
@@ -81,8 +89,15 @@ export async function applyDetectionsToStockTake(options: {
 }): Promise<AppliedDetection[]> {
   const { stockTakeId, outletId, photoId, detections } = options;
 
+  const outlet = await prisma.outlet.findUnique({
+    where: { id: outletId },
+    select: { isDemo: true },
+  });
   const items = await prisma.inventoryItem.findMany({
-    where: { isActive: true },
+    where: {
+      isActive: true,
+      isDemo: outlet?.isDemo === true,
+    },
     select: { id: true, sku: true, name: true, brand: true, aliases: true },
   });
 
@@ -187,9 +202,10 @@ export async function applyDetectionsToStockTake(options: {
 /**
  * Commits a draft stock take.
  *
- * Counted quantities become the outlet's live stock position, any price the
- * model read replaces the outlet price, and every price movement is written to
- * the audit trail. Runs in a transaction so a partial apply cannot happen.
+ * For lines with a reconciliation snapshot, the applied quantity accounts for
+ * verified stock movements that happened after the physical count was saved.
+ * POS consumption is never deducted again — it is already in OutletStock /
+ * intervening movements.
  */
 export async function submitStockTake(
   stockTakeId: string,
@@ -197,7 +213,9 @@ export async function submitStockTake(
 ) {
   const stockTake = await prisma.stockTake.findUnique({
     where: { id: stockTakeId },
-    include: { lines: { include: { item: { select: { unit: true, name: true } } } } },
+    include: {
+      lines: { include: { item: { select: { unit: true, name: true } } } },
+    },
   });
 
   if (!stockTake) throw new Error("Stock take not found.");
@@ -217,20 +235,159 @@ export async function submitStockTake(
     }
   }
 
+  // Conflicting draft/submitted takes for the same outlet+area that overlap.
+  const conflicting = await prisma.stockTake.findFirst({
+    where: {
+      id: { not: stockTakeId },
+      outletId: stockTake.outletId,
+      area: stockTake.area,
+      status: STOCK_TAKE_STATUS.SUBMITTED,
+      submittedAt: { gt: stockTake.createdAt },
+    },
+    select: { reference: true },
+  });
+  if (conflicting) {
+    throw new Error(
+      `Another stock take (${conflicting.reference}) was finalized after this count started. Review required — overlapping adjustments are blocked.`,
+    );
+  }
+
+  const {
+    computeAdjustedQuantity,
+    sumInterveningMovements,
+  } = await import("@/lib/stock-reconciliation");
+
   const now = new Date();
   const updatePrices = options.updatePrices !== false;
 
+  // Pre-compute adjusted quantities outside the write txn where possible;
+  // re-check inside for races.
+  const plans: Array<{
+    lineId: string;
+    itemId: string;
+    itemName: string;
+    unit: string;
+    countedQty: number;
+    targetQty: number;
+    interveningChange: number | null;
+    expectedQty: number | null;
+    hasSnapshot: boolean;
+  }> = [];
+
+  for (const line of stockTake.lines) {
+    const hasSnapshot =
+      line.expectedQty !== null &&
+      line.expectedQty !== undefined &&
+      line.movementCutoffAt !== null &&
+      line.recordedQtyAtCount !== null &&
+      line.recordedQtyAtCount !== undefined;
+
+    if (!hasSnapshot) {
+      // Pre-reconciliation historical lines: apply counted qty directly.
+      plans.push({
+        lineId: line.id,
+        itemId: line.itemId,
+        itemName: line.item.name,
+        unit: line.item.unit,
+        countedQty: line.countedQty,
+        targetQty: line.countedQty,
+        interveningChange: null,
+        expectedQty: null,
+        hasSnapshot: false,
+      });
+      continue;
+    }
+
+    const intervening = await sumInterveningMovements({
+      outletId: stockTake.outletId,
+      itemId: line.itemId,
+      after: line.movementCutoffAt as Date,
+      before: now,
+    });
+    const current = await prisma.outletStock.findUnique({
+      where: {
+        outletId_itemId: {
+          outletId: stockTake.outletId,
+          itemId: line.itemId,
+        },
+      },
+      select: { quantity: true },
+    });
+    const currentQty = current?.quantity ?? 0;
+    const adjusted = computeAdjustedQuantity({
+      countedQty: line.countedQty,
+      expectedQtyAtCount: line.expectedQty as number,
+      recordedQtyAtCount: line.recordedQtyAtCount as number,
+      currentRecordedQty: currentQty,
+      interveningNet: intervening.net,
+    });
+    if (!adjusted.ok) {
+      await prisma.stockTakeLine.update({
+        where: { id: line.id },
+        data: { submitReviewReason: adjusted.reason },
+      });
+      throw new Error(`${line.item.name}: ${adjusted.reason}`);
+    }
+    plans.push({
+      lineId: line.id,
+      itemId: line.itemId,
+      itemName: line.item.name,
+      unit: line.item.unit,
+      countedQty: line.countedQty,
+      targetQty: adjusted.adjustedQty,
+      interveningChange: adjusted.interveningChange,
+      expectedQty: line.expectedQty,
+      hasSnapshot: true,
+    });
+  }
+
   await prisma.$transaction(async (tx) => {
-    for (const line of stockTake.lines) {
+    for (const plan of plans) {
+      const line = stockTake.lines.find((l) => l.id === plan.lineId)!;
       const existing = await tx.outletStock.findUnique({
         where: {
-          outletId_itemId: { outletId: stockTake.outletId, itemId: line.itemId },
+          outletId_itemId: {
+            outletId: stockTake.outletId,
+            itemId: plan.itemId,
+          },
         },
         include: { item: { select: { unit: true } } },
       });
 
+      let targetQty = plan.targetQty;
+      let interveningChange = plan.interveningChange;
+
+      // Re-verify intervening movements inside the transaction.
+      if (plan.hasSnapshot && line.movementCutoffAt && line.recordedQtyAtCount !== null) {
+        const freshMovements = await tx.stockMovement.findMany({
+          where: {
+            outletId: stockTake.outletId,
+            itemId: plan.itemId,
+            createdAt: { gt: line.movementCutoffAt, lte: now },
+          },
+          select: { quantityChange: true },
+        });
+        const freshNet =
+          Math.round(
+            freshMovements.reduce((s, m) => s + m.quantityChange, 0) * 100,
+          ) / 100;
+        const quantityBefore = existing?.quantity ?? 0;
+        const adjusted = computeAdjustedQuantity({
+          countedQty: plan.countedQty,
+          expectedQtyAtCount: line.expectedQty as number,
+          recordedQtyAtCount: line.recordedQtyAtCount as number,
+          currentRecordedQty: quantityBefore,
+          interveningNet: freshNet,
+        });
+        if (!adjusted.ok) {
+          throw new Error(`${plan.itemName}: ${adjusted.reason}`);
+        }
+        targetQty = adjusted.adjustedQty;
+        interveningChange = adjusted.interveningChange;
+      }
+
       const quantityBefore = existing?.quantity ?? 0;
-      const quantityAfter = line.countedQty;
+      const quantityAfter = targetQty;
       const quantityChange =
         Math.round((quantityAfter - quantityBefore) * 100) / 100;
 
@@ -241,36 +398,39 @@ export async function submitStockTake(
 
       await tx.outletStock.upsert({
         where: {
-          outletId_itemId: { outletId: stockTake.outletId, itemId: line.itemId },
+          outletId_itemId: {
+            outletId: stockTake.outletId,
+            itemId: plan.itemId,
+          },
         },
         create: {
           outletId: stockTake.outletId,
-          itemId: line.itemId,
-          quantity: line.countedQty,
+          itemId: plan.itemId,
+          quantity: quantityAfter,
           unitPrice: nextPrice,
           lastCountedAt: now,
         },
         update: {
-          quantity: line.countedQty,
+          quantity: quantityAfter,
           ...(updatePrices ? { unitPrice: line.unitPrice } : {}),
           lastCountedAt: now,
         },
       });
 
-      // Record the adjustment only — never the full counted qty as a movement.
+      await tx.stockTakeLine.update({
+        where: { id: plan.lineId },
+        data: {
+          interveningChange,
+          adjustedQty: quantityAfter,
+          submitReviewReason: null,
+        },
+      });
+
       if (quantityChange !== 0) {
-        const unit =
-          existing?.item.unit ??
-          (
-            await tx.inventoryItem.findUnique({
-              where: { id: line.itemId },
-              select: { unit: true },
-            })
-          )?.unit ??
-          "unit";
+        const unit = existing?.item.unit ?? plan.unit;
         await createStockMovement(tx, {
           outletId: stockTake.outletId,
-          itemId: line.itemId,
+          itemId: plan.itemId,
           movementType: STOCK_MOVEMENT_TYPE.STOCK_TAKE_ADJUSTMENT,
           quantityChange,
           unit,
@@ -278,7 +438,7 @@ export async function submitStockTake(
           quantityAfter,
           performedById: stockTake.userId,
           referenceType: STOCK_MOVEMENT_REFERENCE.STOCK_TAKE_LINE,
-          referenceId: line.id,
+          referenceId: plan.lineId,
           note: stockTake.reference,
           createdAt: now,
         });
@@ -291,7 +451,7 @@ export async function submitStockTake(
       ) {
         await tx.priceHistory.create({
           data: {
-            itemId: line.itemId,
+            itemId: plan.itemId,
             outletId: stockTake.outletId,
             price: line.unitPrice,
             previousPrice: previousPrice || null,
@@ -301,13 +461,16 @@ export async function submitStockTake(
       }
     }
 
-    // Conditional status flip prevents duplicate submit applying stock twice.
     const submitted = await tx.stockTake.updateMany({
       where: {
         id: stockTakeId,
         status: { not: STOCK_TAKE_STATUS.SUBMITTED },
       },
-      data: { status: STOCK_TAKE_STATUS.SUBMITTED, submittedAt: now },
+      data: {
+        status: STOCK_TAKE_STATUS.SUBMITTED,
+        submittedAt: now,
+        reconciliationAt: now,
+      },
     });
     if (submitted.count !== 1) {
       throw new Error("This stock take has already been submitted.");
@@ -318,7 +481,7 @@ export async function submitStockTake(
         userId: stockTake.userId,
         outletId: stockTake.outletId,
         action: "STOCK_TAKE_SUBMITTED",
-        detail: `${stockTake.reference} · ${stockTake.lines.length} lines`,
+        detail: `${stockTake.reference} · ${stockTake.lines.length} lines · reconciliation frozen`,
       },
     });
   });

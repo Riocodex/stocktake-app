@@ -30,7 +30,7 @@ export async function GET(
     const stockTake = await prisma.stockTake.findUnique({
       where: { id },
       include: {
-        outlet: { select: { name: true } },
+        outlet: { select: { name: true, isDemo: true } },
         user: { select: { name: true } },
         lines: {
           include: {
@@ -54,9 +54,16 @@ export async function GET(
 
     const [categoriesRaw, outletStock] = await Promise.all([
       prisma.category.findMany({
-        where: { items: { some: { isActive: true } } },
+        where: {
+          items: {
+            some: { isActive: true, isDemo: stockTake.outlet.isDemo },
+          },
+        },
         include: {
-          items: { where: { isActive: true }, orderBy: { name: "asc" } },
+          items: {
+            where: { isActive: true, isDemo: stockTake.outlet.isDemo },
+            orderBy: { name: "asc" },
+          },
         },
         orderBy: { sortOrder: "asc" },
       }),
@@ -79,16 +86,34 @@ export async function GET(
           const line = lineByItem.get(item.id);
           const unitPrice = line?.unitPrice ?? stock?.unitPrice ?? item.referencePrice;
           const onRecord = stock?.quantity ?? 0;
+          const expectedQty = line?.expectedQty ?? onRecord;
           const variance =
             line !== undefined
-              ? reviewVariance(onRecord, line.countedQty, unitPrice)
+              ? reviewVariance(expectedQty, line.countedQty, unitPrice)
               : null;
+          let breakdown = null;
+          if (line?.breakdownJson) {
+            try {
+              breakdown = JSON.parse(line.breakdownJson);
+            } catch {
+              breakdown = null;
+            }
+          }
           return {
             id: item.id,
             name: item.brand ? `${item.brand} ${item.name}` : item.name,
             sku: item.sku,
             unit: item.unit,
             onRecord,
+            expectedQty: line?.expectedQty ?? null,
+            varianceQty: line?.varianceQty ?? variance?.difference ?? null,
+            reconciliationStatus: line?.reconciliationStatus ?? null,
+            financialVariance: isSuperAdmin(user)
+              ? (line?.financialVariance ?? null)
+              : null,
+            breakdown,
+            investigationReason: line?.investigationReason ?? null,
+            investigationNote: line?.investigationNote ?? null,
             unitPrice,
             lineId: line?.id ?? null,
             countedQty: line?.countedQty ?? null,

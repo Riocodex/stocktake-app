@@ -127,6 +127,8 @@ export async function listDishes(
 
   const rows = await prisma.dish.findMany({
     where: {
+      // Keep fictional POS demo recipes out of the live menu catalogue.
+      isDemo: false,
       ...(q
         ? {
             OR: [

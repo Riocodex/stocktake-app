@@ -6,7 +6,7 @@ import { LINE_SOURCE, STOCK_TAKE_STATUS, categoryMatchesArea } from "@/lib/const
 export async function getOutlets() {
   return prisma.outlet.findMany({
     where: { isActive: true },
-    orderBy: { name: "asc" },
+    orderBy: [{ isDemo: "asc" }, { name: "asc" }],
   });
 }
 

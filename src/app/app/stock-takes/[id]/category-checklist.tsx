@@ -18,6 +18,10 @@ export type ChecklistItem = {
   unitPrice: number;
   lineId: string | null;
   countedQty: number | null;
+  /** Expected / theoretical qty at last save; null before first count snapshot. */
+  expectedQty: number | null;
+  varianceQty: number | null;
+  reconciliationStatus: string | null;
   imageUrl: string | null;
   countMethod: string;
   savedMethod: string | null;
@@ -92,9 +96,10 @@ function ItemRow({
   const counted = item.lineId !== null;
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const expectedForVariance = item.expectedQty ?? item.onRecord;
   const variance =
     item.countedQty !== null
-      ? reviewVariance(item.onRecord, item.countedQty, item.unitPrice)
+      ? reviewVariance(expectedForVariance, item.countedQty, item.unitPrice)
       : null;
 
   function uncount() {
@@ -143,7 +148,10 @@ function ItemRow({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-ink">{item.name}</p>
           <p className="truncate text-[11px] text-ink-muted">
-            {item.sku} · on record {formatQty(item.onRecord)} {item.unit}
+            {item.sku} · expected{" "}
+            {formatQty(item.expectedQty ?? item.onRecord)} {item.unit}
+            {" · on record "}
+            {formatQty(item.onRecord)} {item.unit}
             {canEditPrices ? ` · ${formatMoney(item.unitPrice)}` : ""}
             {item.qualityLabel ? ` · ${item.qualityLabel}` : ""}
           </p>
@@ -154,9 +162,9 @@ function ItemRow({
                 variance.significant ? "text-amber-800" : "text-ink-muted",
               )}
             >
-              Variance {formatSigned(variance.difference)} {item.unit}
-              {" · "}
-              {formatMoney(variance.valueDifference)}
+              Variance {formatSigned(item.varianceQty ?? variance.difference)}{" "}
+              {item.unit}
+              {canEditPrices ? ` · ${formatMoney(variance.valueDifference)}` : ""}
             </p>
           ) : null}
           {error ? (

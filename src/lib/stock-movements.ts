@@ -118,6 +118,9 @@ export function movementHref(row: {
   ) {
     return `/app/inventory/delivery`;
   }
+  if (type === STOCK_MOVEMENT_REFERENCE.POS_TRANSACTION) {
+    return `/app/sales/${id}`;
+  }
   return null;
 }
 

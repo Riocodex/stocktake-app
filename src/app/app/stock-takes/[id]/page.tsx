@@ -12,6 +12,10 @@ import {
   categoryMatchesArea,
 } from "@/lib/constants";
 import {
+  RECONCILIATION_STATUS,
+  type ReconciliationStatus,
+} from "@/lib/constants";
+import {
   COUNT_METHOD_LABELS,
   QUALITY_LABELS,
   parseOpenedJson,
@@ -19,6 +23,11 @@ import {
   parseWeightJson,
   reviewVariance,
 } from "@/lib/stock-measure";
+import {
+  classifyReconciliationVariance,
+  parseBreakdownJson,
+  summarizeReconciliation,
+} from "@/lib/stock-reconciliation";
 import { formatDateTime, formatMoney, formatRelative } from "@/lib/format";
 import {
   Badge,
@@ -43,6 +52,10 @@ import {
   DownloadHint,
   DownloadStockTakeButton,
 } from "./download-button";
+import {
+  ReconciliationPanel,
+  type ReconciliationRow,
+} from "./reconciliation-panel";
 
 export const metadata: Metadata = { title: "Stock take" };
 
@@ -89,10 +102,14 @@ export default async function StockTakeDetailPage({
       orderBy: { createdAt: "asc" },
     }),
     prisma.category.findMany({
-      where: { items: { some: { isActive: true } } },
+      where: {
+        items: {
+          some: { isActive: true, isDemo: stockTake.outlet.isDemo },
+        },
+      },
       include: {
         items: {
-          where: { isActive: true },
+          where: { isActive: true, isDemo: stockTake.outlet.isDemo },
           orderBy: { name: "asc" },
         },
       },
@@ -130,6 +147,9 @@ export default async function StockTakeDetailPage({
         unitPrice: line?.unitPrice ?? stock?.unitPrice ?? item.referencePrice,
         lineId: line?.id ?? null,
         countedQty: line?.countedQty ?? null,
+        expectedQty: line?.expectedQty ?? null,
+        varianceQty: line?.varianceQty ?? null,
+        reconciliationStatus: line?.reconciliationStatus ?? null,
         imageUrl: item.imageUrl ?? line?.photo?.url ?? null,
         countMethod: item.countMethod,
         savedMethod: line?.countMethod ?? null,
@@ -180,6 +200,9 @@ export default async function StockTakeDetailPage({
     unitPrice: line.unitPrice,
     lineId: line.id,
     countedQty: line.countedQty,
+    expectedQty: line.expectedQty,
+    varianceQty: line.varianceQty,
+    reconciliationStatus: line.reconciliationStatus,
     imageUrl: line.item.imageUrl ?? line.photo?.url ?? null,
     category: line.item.category.name,
     categoryId: line.item.category.id,
@@ -210,7 +233,10 @@ export default async function StockTakeDetailPage({
   }));
 
   const varianceRows = stockTake.lines.map((line) => {
-    const expected = stockByItem.get(line.itemId)?.quantity ?? line.previousQty;
+    const expected =
+      line.expectedQty ??
+      stockByItem.get(line.itemId)?.quantity ??
+      line.previousQty;
     const review = reviewVariance(expected, line.countedQty, line.unitPrice);
     const method = line.countMethod ?? line.item.countMethod;
     return {
@@ -268,6 +294,76 @@ export default async function StockTakeDetailPage({
   const totalValue = lines.reduce(
     (sum, line) => sum + line.countedQty * line.unitPrice,
     0,
+  );
+
+  const reconciliationRows: ReconciliationRow[] = checklist.flatMap(
+    (category) =>
+      category.items.map((item) => {
+        const line = lineByItem.get(item.id);
+        const counted = line != null;
+        const expectedQty =
+          line?.expectedQty ??
+          (counted ? (stockByItem.get(item.id)?.quantity ?? item.onRecord) : item.onRecord);
+        const status: ReconciliationStatus = line?.reconciliationStatus
+          ? (line.reconciliationStatus as ReconciliationStatus)
+          : counted
+            ? classifyReconciliationVariance(
+                line.countedQty,
+                expectedQty,
+                line.unitCostSnapshot ?? line.unitPrice,
+              ).status
+            : RECONCILIATION_STATUS.NOT_COUNTED;
+        const variance =
+          line?.varianceQty ??
+          (counted
+            ? classifyReconciliationVariance(
+                line.countedQty,
+                expectedQty,
+                line.unitCostSnapshot ?? line.unitPrice,
+              ).varianceQty
+            : null);
+        const variancePercent =
+          expectedQty !== null &&
+          Math.abs(expectedQty) > 0.005 &&
+          variance !== null
+            ? Math.round((variance / expectedQty) * 10000) / 100
+            : expectedQty !== null &&
+                Math.abs(expectedQty) <= 0.005 &&
+                variance === 0
+              ? 0
+              : null;
+        return {
+          lineId: line?.id ?? null,
+          itemId: item.id,
+          name: item.name,
+          unit: item.unit,
+          countMethodLabel:
+            COUNT_METHOD_LABELS[
+              preferredCountMethod(line?.countMethod ?? item.countMethod)
+            ],
+          expectedQty,
+          countedQty: line?.countedQty ?? null,
+          varianceQty: variance,
+          variancePercent,
+          financialVariance: line?.financialVariance ?? null,
+          status,
+          unitCostSnapshot: line?.unitCostSnapshot ?? null,
+          breakdown: parseBreakdownJson(line?.breakdownJson),
+          investigationReason: line?.investigationReason ?? null,
+          investigationNote: line?.investigationNote ?? null,
+          ledgerDiscrepancy: line?.ledgerDiscrepancy ?? null,
+          adjustedQty: line?.adjustedQty ?? null,
+          interveningChange: line?.interveningChange ?? null,
+        };
+      }),
+  );
+
+  const reconciliationSummary = summarizeReconciliation(
+    reconciliationRows.map((row) => ({
+      counted: row.countedQty !== null,
+      status: row.status,
+      financialVariance: row.financialVariance,
+    })),
   );
 
   return (
@@ -420,6 +516,16 @@ export default async function StockTakeDetailPage({
           </section>
         </div>
       </div>
+
+      <section>
+        <ReconciliationPanel
+          stockTakeId={id}
+          summary={reconciliationSummary}
+          rows={reconciliationRows}
+          showFinancials={canEditPrices}
+          editable={isDraft || !isDraft}
+        />
+      </section>
 
       {lines.length > 0 && (canEditPrices || !isDraft) ? (
         <section>

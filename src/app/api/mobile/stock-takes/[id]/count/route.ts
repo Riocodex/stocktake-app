@@ -82,6 +82,10 @@ export async function POST(
       measureQuality: saved.quality,
       estimated: saved.quality === "ESTIMATED",
       calculatedFromWeight: saved.quality === "WEIGHED",
+      expectedQty: saved.expectedQty,
+      varianceQty: saved.varianceQty,
+      financialVariance: isSuperAdmin(user) ? saved.financialVariance : null,
+      reconciliationStatus: saved.reconciliationStatus,
       message: `${item?.name ?? "Product"} counted`,
     });
   } catch (error) {

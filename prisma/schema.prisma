@@ -23,6 +23,8 @@ model Outlet {
   city      String?
   phone     String?
   isActive  Boolean  @default(true)
+  /// Isolated POS demo venue — never mixed with real outlet inventory.
+  isDemo    Boolean  @default(false)
   createdAt DateTime @default(now())
 
   users       User[]
@@ -37,6 +39,8 @@ model Outlet {
   orderingCardOutlets OrderingCardOutlet[]
   orderApprovals OrderApprovalRequest[]
   invoices Invoice[]
+  posTransactions PosTransaction[]
+  posProductMappings PosProductMapping[]
 
   @@map("outlets")
 }
@@ -127,6 +131,8 @@ model InventoryItem {
   aliases    String   @default("")
   imageUrl   String?
   isActive   Boolean  @default(true)
+  /// Fictional POS demo catalogue — never auto-seeded into real outlets.
+  isDemo     Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -140,9 +146,12 @@ model InventoryItem {
   stockMovements StockMovement[]
   recipeLines  DishIngredient[]
   invoiceLines InvoiceLine[]
+  posMappings  PosProductMapping[]
+  posConsumptions PosConsumption[]
 
   @@index([categoryId])
   @@index([name])
+  @@index([isDemo])
   @@map("inventory_items")
 }
 
@@ -182,6 +191,12 @@ model StockTake {
   note        String?
   createdAt   DateTime  @default(now())
   submittedAt DateTime?
+  /// Prior finalized stock take used as the opening baseline (null if none).
+  previousStockTakeId String?
+  /// Inclusive start of the reconciliation movement window.
+  reconciliationFrom  DateTime?
+  /// When reconciliation snapshots were frozen on submit (usually = submittedAt).
+  reconciliationAt    DateTime?
 
   outlet Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
   user   User            @relation(fields: [userId], references: [id])
@@ -229,12 +244,47 @@ model StockTakeLine {
   measuredAt       DateTime?
   createdAt  DateTime @default(now())
 
+  /// Expected / theoretical stock at the moment this physical count was saved.
+  expectedQty            Float?
+  /// Movement cutoff used when expectedQty was computed (ordering reference).
+  movementCutoffAt       DateTime?
+  /// countedQty − expectedQty at count time. Preserved even if stock moves later.
+  varianceQty            Float?
+  /// Ingredient / stock unit cost snapshotted at count time (null = unresolved).
+  unitCostSnapshot       Float?
+  /// varianceQty × unitCostSnapshot; null when cost unresolved.
+  financialVariance      Float?
+  /// MATCHED | SHORTAGE | SURPLUS | NOT_COUNTED | UNRESOLVED
+  reconciliationStatus   String?
+  /// Opening baseline quantity for the breakdown (null if unavailable).
+  openingQty             Float?
+  /// PREVIOUS_STOCK_TAKE | RECORDED_BASELINE | UNAVAILABLE
+  openingSource          String?
+  /// Recorded OutletStock when the count was saved (authoritative ledger qty).
+  recordedQtyAtCount     Float?
+  /// opening + movements − recorded; non-zero means incomplete ledger history.
+  ledgerDiscrepancy      Float?
+  /// JSON movement breakdown + POS detail snapshot at count time.
+  breakdownJson          String?
+  /// Net verified stock change between count cutoff and final submit.
+  interveningChange      Float?
+  /// Quantity applied to OutletStock on submit (counted + intervening).
+  adjustedQty            Float?
+  /// Why submit required review instead of applying (null when applied).
+  submitReviewReason     String?
+  /// Manual investigation reason code (not auto-classified).
+  investigationReason    String?
+  investigationNote      String?
+  investigationById      String?
+  investigationAt        DateTime?
+
   stockTake StockTake     @relation(fields: [stockTakeId], references: [id], onDelete: Cascade)
   item      InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
   photo     StockPhoto?   @relation(fields: [photoId], references: [id], onDelete: SetNull)
 
   @@unique([stockTakeId, itemId])
   @@index([itemId])
+  @@index([reconciliationStatus])
   @@map("stock_take_lines")
 }
 
@@ -471,15 +521,19 @@ model Dish {
   /// Selling / retail price in EUR.
   sellingPrice Float    @default(0)
   isActive     Boolean  @default(true)
+  /// Fictional POS demo dish — isolated from real menu recipes.
+  isDemo       Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   ingredients DishIngredient[]
   wastage     Wastage[]
+  posMappings PosProductMapping[]
 
   @@index([category, name])
   @@index([isActive, name])
   @@index([name])
+  @@index([isDemo])
   @@map("dishes")
 }
 
@@ -510,7 +564,7 @@ model StockMovement {
   id              String   @id @default(cuid())
   outletId        String
   itemId          String
-  /// STOCK_TAKE_ADJUSTMENT | DELIVERY | WASTAGE | TRANSFER_OUT | TRANSFER_IN | MANUAL_ADJUSTMENT
+  /// STOCK_TAKE_ADJUSTMENT | DELIVERY | WASTAGE | TRANSFER_OUT | TRANSFER_IN | MANUAL_ADJUSTMENT | SALES_CONSUMPTION
   movementType    String
   /// Signed delta: positive = stock in, negative = stock out.
   quantityChange  Float
@@ -519,7 +573,7 @@ model StockMovement {
   quantityBefore  Float?
   quantityAfter   Float?
   performedById   String?
-  /// STOCK_TAKE | STOCK_TAKE_LINE | DELIVERY | DELIVERY_LINE | WASTAGE | TRANSFER | TRANSFER_LINE
+  /// STOCK_TAKE | STOCK_TAKE_LINE | DELIVERY | DELIVERY_LINE | WASTAGE | TRANSFER | TRANSFER_LINE | POS_TRANSACTION
   referenceType   String?
   referenceId     String?
   note            String?
@@ -536,6 +590,112 @@ model StockMovement {
   @@index([movementType, createdAt])
   @@index([performedById])
   @@map("stock_movements")
+}
+
+/// Sale ingested from a POS provider (SIMULATION first; Lightspeed/Square/Toast later).
+model PosTransaction {
+  id             String    @id @default(cuid())
+  /// Provider-side transaction identifier. Unique per provider + outlet.
+  externalId     String
+  /// SIMULATION | LIGHTSPEED | SQUARE | TOAST | …
+  sourceProvider String
+  outletId       String
+  /// PENDING | PROCESSED | NEEDS_REVIEW | FAILED
+  status         String    @default("PENDING")
+  /// When the sale occurred at the POS.
+  transactionAt  DateTime
+  processedAt    DateTime?
+  /// Why processing failed or needs review (unmapped, insufficient stock, …).
+  reviewReason   String?
+  /// Optional note for simulation / audit.
+  note           String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  outlet       Outlet               @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  lines        PosTransactionLine[]
+  consumptions PosConsumption[]
+
+  @@unique([sourceProvider, outletId, externalId])
+  @@index([outletId, transactionAt])
+  @@index([status, createdAt])
+  @@index([sourceProvider, createdAt])
+  @@map("pos_transactions")
+}
+
+/// One sold product line on a POS transaction.
+model PosTransactionLine {
+  id                String  @id @default(cuid())
+  transactionId     String
+  externalProductId String
+  /// POS display name at ingest time.
+  productName       String?
+  quantitySold      Float
+  /// DISH | ITEM | UNMAPPED — resolved at processing time.
+  mappedType        String?
+  dishId            String?
+  itemId            String?
+  mappingId         String?
+  /// Snapshot of how this line was resolved (JSON).
+  resolutionSnapshot String?
+
+  transaction PosTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([transactionId])
+  @@index([externalProductId])
+  @@map("pos_transaction_lines")
+}
+
+/// Maps an external POS product SKU/ID to a Larder dish or inventory item.
+model PosProductMapping {
+  id                String   @id @default(cuid())
+  outletId          String
+  sourceProvider    String
+  externalProductId String
+  externalName      String?
+  /// DISH | ITEM
+  targetType        String
+  dishId            String?
+  itemId            String?
+  /// For ITEM targets: stock units deducted per one sold unit.
+  quantityPerSale   Float    @default(1)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  outlet Outlet         @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  dish   Dish?          @relation(fields: [dishId], references: [id], onDelete: Restrict)
+  item   InventoryItem? @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([sourceProvider, outletId, externalProductId])
+  @@index([outletId, isActive])
+  @@index([dishId])
+  @@index([itemId])
+  @@map("pos_product_mappings")
+}
+
+/// Historical ingredient deduction snapshot for a processed POS sale.
+/// Preserved even if recipes or mappings change later.
+model PosConsumption {
+  id                 String   @id @default(cuid())
+  transactionId      String
+  itemId             String
+  /// Signed stock-unit change (always negative for sales).
+  quantityChange     Float
+  unit               String
+  quantityBefore     Float
+  quantityAfter      Float
+  /// JSON: contributing lines, recipe qtys, conversions used at process time.
+  recipeSnapshotJson String
+  createdAt          DateTime @default(now())
+
+  transaction PosTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  item        InventoryItem  @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([transactionId, itemId])
+  @@index([itemId])
+  @@map("pos_consumptions")
 }
 
 model ActivityLog {

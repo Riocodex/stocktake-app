@@ -30,6 +30,7 @@ export default async function ProductItemsPage({
     prisma.category.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.inventoryItem.findMany({
       where: {
+        isDemo: false,
         ...(activeFilter === "active"
           ? { isActive: true }
           : activeFilter === "inactive"

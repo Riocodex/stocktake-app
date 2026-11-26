@@ -6,6 +6,7 @@ import {
   type CountRequest,
   type MeasureSuccess,
 } from "@/lib/stock-measure";
+import { buildCountReconciliationSnapshot } from "@/lib/stock-reconciliation";
 
 export class StockCountError extends Error {
   constructor(message: string) {
@@ -38,7 +39,16 @@ export async function recordStockCount(options: {
   request: CountRequest;
   unitPrice?: number | null;
   canEditPrice?: boolean;
-}): Promise<MeasureSuccess & { lineId: string; unitPrice: number }> {
+}): Promise<
+  MeasureSuccess & {
+    lineId: string;
+    unitPrice: number;
+    expectedQty: number;
+    varianceQty: number;
+    financialVariance: number | null;
+    reconciliationStatus: string;
+  }
+> {
   const stockTake = await prisma.stockTake.findUnique({
     where: { id: options.stockTakeId },
   });
@@ -88,6 +98,35 @@ export async function recordStockCount(options: {
 
   const countedQty = roundStockQty(measured.countedQty);
   const now = new Date();
+
+  const reconciliation = await buildCountReconciliationSnapshot({
+    outletId: stockTake.outletId,
+    itemId: item.id,
+    area: stockTake.area,
+    countedQty,
+  });
+
+  // Keep stock-take-level baseline pointers fresh while draft counting proceeds.
+  if (
+    reconciliation.previousStockTakeId &&
+    !stockTake.previousStockTakeId
+  ) {
+    await prisma.stockTake.update({
+      where: { id: stockTake.id },
+      data: {
+        previousStockTakeId: reconciliation.previousStockTakeId,
+        reconciliationFrom: (() => {
+          try {
+            const parsed = JSON.parse(reconciliation.breakdownJson);
+            return parsed?.periodFrom ? new Date(parsed.periodFrom) : null;
+          } catch {
+            return null;
+          }
+        })(),
+      },
+    });
+  }
+
   const measurement = {
     countedQty,
     unitPrice: price,
@@ -102,6 +141,21 @@ export async function recordStockCount(options: {
     weightJson: measured.weight ? JSON.stringify(measured.weight) : null,
     measuredById: options.user.id,
     measuredAt: now,
+    expectedQty: reconciliation.expectedQty,
+    movementCutoffAt: reconciliation.movementCutoffAt,
+    varianceQty: reconciliation.varianceQty,
+    unitCostSnapshot: reconciliation.unitCostSnapshot,
+    financialVariance: reconciliation.financialVariance,
+    reconciliationStatus: reconciliation.reconciliationStatus,
+    openingQty: reconciliation.openingQty,
+    openingSource: reconciliation.openingSource,
+    recordedQtyAtCount: reconciliation.recordedQtyAtCount,
+    ledgerDiscrepancy: reconciliation.ledgerDiscrepancy,
+    breakdownJson: reconciliation.breakdownJson,
+    // Clear submit-time fields when recounting.
+    interveningChange: null,
+    adjustedQty: null,
+    submitReviewReason: null,
   };
 
   const line = await prisma.stockTakeLine.upsert({
@@ -121,5 +175,14 @@ export async function recordStockCount(options: {
     update: measurement,
   });
 
-  return { ...measured, countedQty, lineId: line.id, unitPrice: line.unitPrice };
+  return {
+    ...measured,
+    countedQty,
+    lineId: line.id,
+    unitPrice: line.unitPrice,
+    expectedQty: reconciliation.expectedQty,
+    varianceQty: reconciliation.varianceQty,
+    financialVariance: reconciliation.financialVariance,
+    reconciliationStatus: reconciliation.reconciliationStatus,
+  };
 }

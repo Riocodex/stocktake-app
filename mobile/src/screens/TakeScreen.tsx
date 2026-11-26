@@ -30,6 +30,21 @@ type Item = {
   sku: string;
   unit: string;
   onRecord: number;
+  expectedQty?: number | null;
+  varianceQty?: number | null;
+  reconciliationStatus?: string | null;
+  financialVariance?: number | null;
+  breakdown?: {
+    openingQty?: number | null;
+    deliveries?: number;
+    salesConsumption?: number;
+    wastage?: number;
+    transferIn?: number;
+    transferOut?: number;
+    historyComplete?: boolean;
+  } | null;
+  investigationReason?: string | null;
+  investigationNote?: string | null;
   unitPrice: number;
   lineId: string | null;
   countedQty: number | null;
@@ -480,7 +495,13 @@ function ItemRow({
   );
   const [price, setPrice] = useState(String(item.unitPrice));
   const counted = item.lineId !== null;
-  const variance = item.variance?.difference ?? (item.countedQty !== null ? item.countedQty - item.onRecord : null);
+  const [showBreakdown, setShowBreakdown] = useState(false);
+  const variance =
+    item.varianceQty ??
+    item.variance?.difference ??
+    (item.countedQty !== null
+      ? item.countedQty - (item.expectedQty ?? item.onRecord)
+      : null);
   const structured =
     item.countMethod === "PACK" ||
     item.countMethod === "LIQUID" ||
@@ -499,13 +520,38 @@ function ItemRow({
           <Text style={styles.itemName}>{item.name}</Text>
           <Text style={styles.copy}>
             {item.countMethodLabel ? `${item.countMethodLabel} · ` : ""}
-            on record {qty(item.onRecord)} {item.unit}
-            {item.qualityLabel ? ` · ${item.qualityLabel}` : ""}
-            {canEditPrices ? ` · ${money(item.unitPrice)}` : ""}
+            expected {qty(item.expectedQty ?? item.onRecord)} {item.unit}
+            {" · counted "}
+            {item.countedQty !== null ? qty(item.countedQty) : "—"}
             {variance !== null && variance !== 0
-              ? ` · ${variance > 0 ? "+" : ""}${qty(variance)}`
+              ? ` · var ${variance > 0 ? "+" : ""}${qty(variance)}`
               : ""}
+            {item.qualityLabel ? ` · ${item.qualityLabel}` : ""}
           </Text>
+          {counted ? (
+            <Pressable onPress={() => setShowBreakdown((v) => !v)}>
+              <Text style={[styles.copy, { color: colors.clayDark, marginTop: 4 }]}>
+                {showBreakdown ? "Hide stock breakdown" : "Stock breakdown"}
+              </Text>
+            </Pressable>
+          ) : null}
+          {showBreakdown && item.breakdown ? (
+            <Text style={[styles.copy, { marginTop: 4 }]}>
+              Opening {qty(item.breakdown.openingQty ?? 0)}
+              {" · +del "}
+              {qty(item.breakdown.deliveries ?? 0)}
+              {" · sales "}
+              {qty(item.breakdown.salesConsumption ?? 0)}
+              {" · waste "}
+              {qty(item.breakdown.wastage ?? 0)}
+              {item.breakdown.historyComplete === false
+                ? " · history incomplete"
+                : ""}
+              {item.investigationNote
+                ? ` · note: ${item.investigationNote}`
+                : ""}
+            </Text>
+          ) : null}
         </View>
         {!editable || structured ? (
           <Text style={styles.itemName}>

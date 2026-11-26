@@ -59,6 +59,12 @@ const NAV: NavItem[] = [
     icon: <Icon path="M3 7l9-4 9 4-9 4-9-4Zm0 5l9 4 9-4M3 17l9 4 9-4" />,
   },
   {
+    href: "/app/sales",
+    label: "Sales & POS",
+    group: "Operations",
+    icon: <Icon path="M4 7h16M4 12h10M4 17h7M16 14l4 3-4 3" />,
+  },
+  {
     href: "/app/inventory/wastage",
     label: "Wastage",
     group: "Operations",
@@ -113,6 +119,9 @@ function isActive(href: string, pathname: string) {
       !pathname.startsWith("/app/inventory/transfers") &&
       !pathname.startsWith("/app/inventory/history")
     );
+  }
+  if (href === "/app/sales") {
+    return pathname.startsWith("/app/sales");
   }
   return pathname.startsWith(href);
 }
